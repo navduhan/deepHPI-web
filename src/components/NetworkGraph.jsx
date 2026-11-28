@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import cytoscape from "cytoscape";
 
-const HOST_COLOR = "#2a6db0";
-const PATHOGEN_COLOR = "#d67a2c";
+const HOST_COLOR = "#1d6fa5";
+const PATHOGEN_COLOR = "#8b1e3f";
+const EDGE_HIGHLIGHT = "#18181b";
 
 function buildVisibleNetwork(nodes, edges) {
   const hostNodes = nodes.filter((node) => node.type === "host").sort((a, b) => b.degree - a.degree);
@@ -34,7 +35,9 @@ function downloadBlob(filename, mimeType, content) {
 
 export function NetworkGraph({ nodes, edges, interactions = [] }) {
   const network = useMemo(() => buildVisibleNetwork(nodes, edges), [nodes, edges]);
-  const [selectedId, setSelectedId] = useState(() => network.hosts[0]?.id || network.pathogens[0]?.id || null);
+  const [selectedId, setSelectedId] = useState(
+    () => network.hosts[0]?.id || network.pathogens[0]?.id || null,
+  );
   const [showInteractions, setShowInteractions] = useState(false);
   const [layoutMode, setLayoutMode] = useState("cose");
   const graphRef = useRef(null);
@@ -52,15 +55,15 @@ export function NetworkGraph({ nodes, edges, interactions = [] }) {
   const nodeIndex = useMemo(() => new Map(visibleNodes.map((node) => [node.id, node])), [visibleNodes]);
 
   const connectedEdges = useMemo(
-    () => (selectedId ? network.edges.filter((edge) => edge.source === selectedId || edge.target === selectedId) : []),
+    () =>
+      selectedId
+        ? network.edges.filter((edge) => edge.source === selectedId || edge.target === selectedId)
+        : [],
     [network.edges, selectedId],
   );
 
   const connectedNodes = useMemo(() => {
-    if (!selectedId) {
-      return [];
-    }
-
+    if (!selectedId) return [];
     return connectedEdges
       .map((edge) => nodeIndex.get(edge.source === selectedId ? edge.target : edge.source))
       .filter(Boolean)
@@ -70,18 +73,15 @@ export function NetworkGraph({ nodes, edges, interactions = [] }) {
   const selectedNode = selectedId ? nodeIndex.get(selectedId) || null : null;
 
   const filteredInteractions = useMemo(() => {
-    if (!selectedId) {
-      return interactions;
-    }
+    if (!selectedId) return interactions;
     return interactions.filter(
-      (interaction) => interaction.hostProtein === selectedId || interaction.pathogenProtein === selectedId,
+      (interaction) =>
+        interaction.hostProtein === selectedId || interaction.pathogenProtein === selectedId,
     );
   }, [interactions, selectedId]);
 
   useEffect(() => {
-    if (!graphRef.current) {
-      return undefined;
-    }
+    if (!graphRef.current) return undefined;
 
     const elements = [
       ...visibleNodes.map((node) => ({
@@ -94,7 +94,7 @@ export function NetworkGraph({ nodes, edges, interactions = [] }) {
           hitAccession: node.hitAccession || "",
           description: node.description || "",
           organism: node.organism || "",
-          go: node.go || "",
+          go: "",
         },
       })),
       ...network.edges.map((edge) => ({
@@ -114,10 +114,10 @@ export function NetworkGraph({ nodes, edges, interactions = [] }) {
           selector: "node",
           style: {
             label: "data(label)",
-            "background-color": (element) =>
-              element.data("type") === "host" ? HOST_COLOR : PATHOGEN_COLOR,
-            color: "#0f2740",
-            "font-family": "-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif",
+            "background-color": (el) => (el.data("type") === "host" ? HOST_COLOR : PATHOGEN_COLOR),
+            color: "#0f172a",
+            "font-family":
+              "-apple-system, BlinkMacSystemFont, Segoe UI, system-ui, Helvetica Neue, Arial, sans-serif",
             "font-size": 10,
             "font-weight": 600,
             "text-wrap": "none",
@@ -126,44 +126,32 @@ export function NetworkGraph({ nodes, edges, interactions = [] }) {
             "text-margin-y": -6,
             "text-outline-width": 3,
             "text-outline-color": "#ffffff",
-            width: (element) => Math.min(18, Math.max(8, 6 + Math.sqrt(element.data("degree") || 1) * 1.2)),
-            height: (element) => Math.min(18, Math.max(8, 6 + Math.sqrt(element.data("degree") || 1) * 1.2)),
+            width: (el) => Math.min(20, Math.max(9, 7 + Math.sqrt(el.data("degree") || 1) * 1.3)),
+            height: (el) => Math.min(20, Math.max(9, 7 + Math.sqrt(el.data("degree") || 1) * 1.3)),
             "border-width": 0,
-          },
-        },
-        {
-          selector: 'node[type = "host"]',
-          style: {
-            "background-color": HOST_COLOR,
-          },
-        },
-        {
-          selector: 'node[type = "pathogen"]',
-          style: {
-            "background-color": PATHOGEN_COLOR,
           },
         },
         {
           selector: "edge",
           style: {
-            width: 1.7,
-            "line-color": "#aebfd2",
+            width: 1.4,
+            "line-color": "#cbd5e1",
             "curve-style": "bezier",
-            opacity: 0.7,
+            opacity: 0.85,
           },
         },
         {
           selector: "node:selected",
           style: {
-            "border-width": 4,
-            "border-color": "#0f3557",
+            "border-width": 3,
+            "border-color": EDGE_HIGHLIGHT,
           },
         },
         {
           selector: "edge:selected",
           style: {
-            width: 3,
-            "line-color": "#0f3557",
+            width: 2.5,
+            "line-color": HOST_COLOR,
             opacity: 1,
           },
         },
@@ -182,44 +170,35 @@ export function NetworkGraph({ nodes, edges, interactions = [] }) {
 
     let resizeFrame = null;
     const resizeGraph = () => {
-      if (resizeFrame !== null) {
-        cancelAnimationFrame(resizeFrame);
-      }
+      if (resizeFrame !== null) cancelAnimationFrame(resizeFrame);
       resizeFrame = requestAnimationFrame(() => {
-        if (cyRef.current !== cy || cy.destroyed()) {
-          return;
-        }
+        if (cyRef.current !== cy || cy.destroyed()) return;
         cy.resize();
         cy.fit(cy.elements(), 48);
       });
     };
-    const resizeObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(resizeGraph);
+    const resizeObserver =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(resizeGraph);
     resizeObserver?.observe(graphRef.current);
     window.addEventListener("resize", resizeGraph);
 
     return () => {
       resizeObserver?.disconnect();
       window.removeEventListener("resize", resizeGraph);
-      if (resizeFrame !== null) {
-        cancelAnimationFrame(resizeFrame);
-      }
+      if (resizeFrame !== null) cancelAnimationFrame(resizeFrame);
       if (layoutRef.current) {
         layoutRef.current.stop();
         layoutRef.current = null;
       }
       cy.stop(true, true);
-      if (cyRef.current === cy) {
-        cyRef.current = null;
-      }
+      if (cyRef.current === cy) cyRef.current = null;
       cy.destroy();
     };
   }, [network.edges, visibleNodes]);
 
   useEffect(() => {
     const cy = cyRef.current;
-    if (!cy) {
-      return;
-    }
+    if (!cy) return undefined;
 
     const layoutByMode = {
       cose: {
@@ -238,15 +217,11 @@ export function NetworkGraph({ nodes, edges, interactions = [] }) {
         fit: true,
         padding: 56,
         minNodeSpacing: 18,
-        concentric: (node) => node.data("type") === "pathogen" ? 3 : Math.max(1, node.data("degree") || 1),
+        concentric: (node) =>
+          node.data("type") === "pathogen" ? 3 : Math.max(1, node.data("degree") || 1),
         levelWidth: () => 1,
       },
-      circle: {
-        name: "circle",
-        animate: false,
-        fit: true,
-        padding: 56,
-      },
+      circle: { name: "circle", animate: false, fit: true, padding: 56 },
       breadthfirst: {
         name: "breadthfirst",
         animate: false,
@@ -255,13 +230,7 @@ export function NetworkGraph({ nodes, edges, interactions = [] }) {
         directed: false,
         spacingFactor: 1.15,
       },
-      grid: {
-        name: "grid",
-        animate: false,
-        fit: true,
-        padding: 56,
-        avoidOverlap: true,
-      },
+      grid: { name: "grid", animate: false, fit: true, padding: 56, avoidOverlap: true },
     };
 
     const layoutOptions = layoutByMode[layoutMode] || layoutByMode.cose;
@@ -271,41 +240,23 @@ export function NetworkGraph({ nodes, edges, interactions = [] }) {
     layout.run();
 
     return () => {
-      if (!cy.destroyed()) {
-        layout.stop();
-      }
-      if (layoutRef.current === layout) {
-        layoutRef.current = null;
-      }
+      if (!cy.destroyed()) layout.stop();
+      if (layoutRef.current === layout) layoutRef.current = null;
     };
   }, [layoutMode, network]);
 
   useEffect(() => {
     const cy = cyRef.current;
-    if (!cy) {
-      return;
-    }
-
+    if (!cy) return;
     cy.elements().unselect();
-
-    if (!selectedId) {
-      return;
-    }
-
+    if (!selectedId) return;
     const selected = cy.getElementById(selectedId);
-    if (!selected || selected.empty()) {
-      return;
-    }
-
-    selected.select();
+    if (selected && !selected.empty()) selected.select();
   }, [selectedId]);
 
   const exportImage = () => {
     const cy = cyRef.current;
-    if (!cy || cy.destroyed()) {
-      return;
-    }
-
+    if (!cy || cy.destroyed()) return;
     const pngData = cy.png({ full: true, scale: 2, bg: "#ffffff" });
     const link = document.createElement("a");
     link.href = pngData;
@@ -323,230 +274,222 @@ export function NetworkGraph({ nodes, edges, interactions = [] }) {
 
   if (!nodes.length) {
     return (
-      <div className="paper-panel atlas-ring rounded-[1.8rem] p-8 text-center">
-        <p className="text-sm leading-7 text-ink/80">
-          DeepHPI completed successfully, but there is no network to draw for the returned interaction set.
-        </p>
-      </div>
+      <p className="border-y border-[var(--line)] py-8 text-sm text-[var(--muted)]">
+        No positive interaction edges were returned to render in the graph.
+      </p>
     );
   }
 
   return (
-    <>
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="paper-panel atlas-ring rounded-[1.8rem] overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/12 px-5 py-4">
-            <div>
-              <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-ink/58">Interaction atlas</p>
-              <p className="mt-1 text-sm text-ink/78">
-                Explore the interaction graph with pan, zoom, drag, and node selection.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              <div className="flex items-center gap-3 rounded-full border border-ink/12 bg-white px-4 py-2">
-                <span className="h-3.5 w-3.5 rounded-full" style={{ backgroundColor: HOST_COLOR }} />
-                <span className="text-sm text-ink/84">Host</span>
-                <span className="h-3.5 w-3.5 rounded-full" style={{ backgroundColor: PATHOGEN_COLOR }} />
-                <span className="text-sm text-ink/84">Pathogen</span>
-              </div>
-              <span className="rounded-full border border-ink/12 bg-white px-3 py-2 font-mono text-[11px] uppercase tracking-[0.2em] text-ink/74">
-                {network.edges.length} edges
-              </span>
-              {network.clipped ? (
-                <span className="rounded-full border border-amber/18 bg-amber/8 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.2em] text-amber">
-                  top-degree view
-                </span>
-              ) : null}
-              <button
-                type="button"
-                onClick={exportImage}
-                className="rounded-full border border-cobalt/24 bg-white px-3 py-2 font-mono text-[11px] uppercase tracking-[0.2em] text-cobalt transition hover:border-cobalt hover:bg-cobalt/6"
-              >
-                Export PNG
-              </button>
-              <button
-                type="button"
-                onClick={exportJson}
-                className="rounded-full border border-cobalt/24 bg-white px-3 py-2 font-mono text-[11px] uppercase tracking-[0.2em] text-cobalt transition hover:border-cobalt hover:bg-cobalt/6"
-              >
-                Export JSON
-              </button>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 border-b border-ink/12 px-5 py-3">
-            <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink/58">Layout</span>
-            {[
-              ["cose", "Cose"],
-              ["concentric", "Concentric"],
-              ["circle", "Circle"],
-              ["breadthfirst", "Breadthfirst"],
-              ["grid", "Grid"],
-            ].map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                onClick={() => setLayoutMode(value)}
-                className={`rounded-full border px-3 py-2 text-xs font-semibold transition ${
-                  layoutMode === value
-                    ? "border-panel bg-panel text-white"
-                    : "border-ink/14 bg-white text-ink/80 hover:border-cobalt/24"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          <div className="bg-white/72 p-3">
-            <div
-              ref={graphRef}
-              className="h-[520px] w-full rounded-[1.4rem] border border-ink/12 bg-white sm:h-[620px] lg:h-[720px] xl:h-[760px]"
-            />
-          </div>
+    <div className="space-y-6">
+      {/* Clean Minimalist Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] pb-3 text-xs">
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="font-semibold text-[var(--body)]">Layout:</span>
+          {[
+            ["cose", "Force (CoSE)"],
+            ["concentric", "Concentric"],
+            ["circle", "Circular"],
+            ["breadthfirst", "Hierarchy"],
+            ["grid", "Grid"],
+          ].map(([val, label]) => (
+            <button
+              key={val}
+              type="button"
+              onClick={() => setLayoutMode(val)}
+              aria-pressed={layoutMode === val}
+              className={`border-b-2 pb-1 font-medium transition ${
+                layoutMode === val
+                  ? "border-[var(--brand)] font-semibold text-[var(--brand)]"
+                  : "border-transparent text-[var(--muted)] hover:text-[var(--ink)]"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
 
-        <div className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-3 xl:grid-cols-1">
-            <div className="paper-panel atlas-ring rounded-[1.5rem] p-4">
-              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink/58">Predicted interactions</p>
-              <p className="mt-3 text-3xl font-semibold text-ink">{network.edges.length}</p>
-            </div>
-            <div className="paper-panel atlas-ring rounded-[1.5rem] p-4">
-              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink/58">Host proteins</p>
-              <p className="mt-3 text-3xl font-semibold text-ink">{network.hosts.length}</p>
-            </div>
-            <div className="paper-panel atlas-ring rounded-[1.5rem] p-4">
-              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink/58">Pathogen proteins</p>
-              <p className="mt-3 text-3xl font-semibold text-ink">{network.pathogens.length}</p>
-            </div>
-          </div>
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="inline-flex items-center gap-1.5 text-[var(--body)]">
+            <span className="h-2.5 w-2.5 rounded-full bg-[var(--host)]" />
+            Host ({network.hosts.length})
+          </span>
+          <span className="inline-flex items-center gap-1.5 text-[var(--body)]">
+            <span className="h-2.5 w-2.5 rounded-full bg-[var(--pathogen)]" />
+            Pathogen ({network.pathogens.length})
+          </span>
+          <span className="font-mono text-[var(--muted)]">{network.edges.length} edges</span>
+          {network.clipped ? (
+            <span className="text-[var(--muted)]">(top 80/side shown)</span>
+          ) : null}
+          <button
+            type="button"
+            onClick={exportImage}
+            className="btn-outline !min-h-0 !px-2.5 !py-1 !text-xs"
+          >
+            Export PNG
+          </button>
+          <button
+            type="button"
+            onClick={exportJson}
+            className="btn-outline !min-h-0 !px-2.5 !py-1 !text-xs"
+          >
+            JSON
+          </button>
+        </div>
+      </div>
 
-          <div className="paper-panel atlas-ring rounded-[1.8rem] p-5">
-            <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-ink/58">Selected node</p>
-            {selectedNode ? (
-              <div className="mt-4 space-y-4">
-                <div className="rounded-[1.3rem] border border-ink/12 bg-white/70 p-4">
-                  <p className="text-xl font-semibold text-ink">{selectedNode.label}</p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <span className="rounded-full border border-ink/12 bg-paper px-3 py-2 font-mono text-[11px] uppercase tracking-[0.2em] text-ink/70">
-                      {selectedNode.type}
-                    </span>
-                    <span className="rounded-full border border-ink/12 bg-paper px-3 py-2 font-mono text-[11px] uppercase tracking-[0.2em] text-ink/70">
-                      degree {selectedNode.degree}
-                    </span>
+      {/* Graph Canvas + Clean Right Inspector Rail (No Boxy Cards!) */}
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
+        <div
+          ref={graphRef}
+          className="h-[520px] w-full rounded border border-[var(--line)] bg-[#fcfdfe] sm:h-[600px]"
+        />
+
+        <aside className="space-y-5 xl:border-l xl:border-[var(--line)] xl:pl-6">
+          {selectedNode ? (
+            <div className="space-y-4 text-xs">
+              <div>
+                <p className="text-[var(--muted)]">Selected protein</p>
+                <p className="mt-0.5 break-all font-mono text-sm font-bold text-[var(--ink)]">
+                  {selectedNode.label}
+                </p>
+                <p className="mt-1 font-mono text-[var(--muted)]">
+                  <span
+                    className={`font-semibold capitalize ${
+                      selectedNode.type === "host" ? "text-[var(--host)]" : "text-[var(--pathogen)]"
+                    }`}
+                  >
+                    {selectedNode.type}
+                  </span>{" "}
+                  · degree {selectedNode.degree}
+                </p>
+              </div>
+
+              <div className="border-t border-[var(--line)] pt-3">
+                <p className="font-semibold text-[var(--ink)]">DIAMOND SwissProt homolog</p>
+                {selectedNode.hit && selectedNode.hit !== "no hit" ? (
+                  <div className="mt-1 space-y-1">
+                    <a
+                      href={`https://www.uniprot.org/uniprotkb/${encodeURIComponent(
+                        selectedNode.hitAccession || selectedNode.hit,
+                      )}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-mono font-semibold text-[var(--host)] underline underline-offset-2"
+                    >
+                      {selectedNode.hit} ↗
+                    </a>
+                    {selectedNode.description ? (
+                      <p className="text-[var(--body)]">{selectedNode.description}</p>
+                    ) : null}
+                    {selectedNode.organism ? (
+                      <p className="italic text-[var(--muted)]">{selectedNode.organism}</p>
+                    ) : null}
                   </div>
-                </div>
+                ) : (
+                  <p className="mt-1 text-[var(--muted)]">No SwissProt reference hit.</p>
+                )}
+              </div>
 
-                <div className="rounded-[1.3rem] border border-ink/12 bg-white/70 p-4">
-                  <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink/48">SwissProt hit</p>
-                  {selectedNode.hit && selectedNode.hit !== "no hit" ? (
-                    <div className="mt-3 space-y-2">
-                      <a
-                        href={`https://www.uniprot.org/uniprot/${selectedNode.hitAccession || selectedNode.hit}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-sm font-semibold text-cobalt"
-                      >
-                        {selectedNode.hit}
-                      </a>
-                      {selectedNode.description ? <p className="text-sm leading-6 text-ink/80">{selectedNode.description}</p> : null}
-                      {selectedNode.organism ? <p className="text-sm text-ink/70">{selectedNode.organism}</p> : null}
-                    </div>
-                  ) : (
-                    <p className="mt-3 text-sm text-ink/74">No SwissProt hit was found.</p>
-                  )}
-                </div>
-
-                <div className="rounded-[1.3rem] border border-ink/12 bg-white/70 p-4">
-                  <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink/48">Connected proteins</p>
-                  <div className="mt-3 space-y-2">
-                    {connectedNodes.slice(0, 8).map((node) => (
+              <div className="border-t border-[var(--line)] pt-3">
+                <p className="font-semibold text-[var(--ink)]">
+                  Connected partners ({connectedNodes.length})
+                </p>
+                <ul className="mt-2 space-y-1">
+                  {connectedNodes.slice(0, 12).map((node) => (
+                    <li key={node.id} className="flex items-baseline justify-between gap-2">
                       <button
-                        key={node.id}
                         type="button"
                         onClick={() => {
                           setSelectedId(node.id);
                           setShowInteractions(true);
                         }}
-                        className="flex w-full items-center justify-between rounded-[1rem] border border-ink/12 bg-white px-3 py-3 text-left transition hover:border-cobalt/24"
+                        className="truncate font-mono font-medium text-[var(--host)] hover:underline"
                       >
-                        <span className="text-sm font-semibold text-ink">{node.label}</span>
-                        <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink/48">
-                          degree {node.degree}
-                        </span>
+                        {node.label}
                       </button>
-                    ))}
-                    {!connectedNodes.length ? (
-                      <p className="text-sm text-ink/74">No connected proteins are available for this node.</p>
-                    ) : null}
-                  </div>
-                </div>
+                      <span className="shrink-0 font-mono text-[11px] text-[var(--muted)]">
+                        deg {node.degree}
+                      </span>
+                    </li>
+                  ))}
+                  {!connectedNodes.length ? (
+                    <li className="text-[var(--muted)]">None in current view.</li>
+                  ) : null}
+                </ul>
               </div>
-            ) : (
-              <p className="mt-4 text-sm leading-7 text-ink/80">
-                Select a node from the graph to inspect its connectivity.
-              </p>
-            )}
-          </div>
-        </div>
+            </div>
+          ) : (
+            <p className="text-xs text-[var(--muted)]">
+              Click any node in the graph to inspect its interactions.
+            </p>
+          )}
+        </aside>
       </div>
 
-      <div className="paper-panel atlas-ring rounded-[1.8rem] overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-          <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-ink/58">Interaction list</p>
-            <p className="mt-1 text-sm text-ink/78">
-              {selectedNode ? `Interactions connected to ${selectedNode.label}.` : "Returned host-pathogen interactions in the current network."}
-            </p>
-          </div>
+      {/* Collapsible Edge Table */}
+      <section className="space-y-3 border-t border-[var(--line)] pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 id="network-edge-heading" className="text-sm font-bold text-[var(--ink)]">
+            {selectedNode
+              ? `Edges incident to ${selectedNode.label} (${filteredInteractions.length})`
+              : `All network edges (${filteredInteractions.length})`}
+          </h3>
           <button
             type="button"
-            onClick={() => setShowInteractions((current) => !current)}
-            className="rounded-full border border-cobalt/24 bg-white px-4 py-2 text-xs font-semibold text-cobalt transition hover:border-cobalt hover:bg-cobalt/6"
+            aria-expanded={showInteractions}
+            aria-controls="network-edge-region"
+            onClick={() => setShowInteractions((cur) => !cur)}
+            className="text-xs font-semibold text-[var(--host)] underline underline-offset-2"
           >
-            {showInteractions ? "Hide Interactions" : "Show Interactions"}
+            {showInteractions ? "Hide edge table" : "Show edge table"}
           </button>
         </div>
 
         {showInteractions ? (
-          <div className="max-h-[280px] overflow-auto border-t border-ink/12">
-            <table className="min-w-full border-collapse text-left">
-              <thead className="sticky top-0 z-10 bg-panel text-white">
-                <tr>
-                  <th className="px-4 py-3 font-mono text-[11px] uppercase tracking-[0.2em]">Host protein</th>
-                  <th className="px-4 py-3 font-mono text-[11px] uppercase tracking-[0.2em]">Host hit</th>
-                  <th className="px-4 py-3 font-mono text-[11px] uppercase tracking-[0.2em]">Pathogen protein</th>
-                  <th className="px-4 py-3 font-mono text-[11px] uppercase tracking-[0.2em]">Pathogen hit</th>
-                  <th className="px-4 py-3 font-mono text-[11px] uppercase tracking-[0.2em]">Confidence</th>
+          <div
+            id="network-edge-region"
+            tabIndex={0}
+            role="region"
+            aria-labelledby="network-edge-heading"
+            className="hpi-table-region !max-h-72"
+          >
+            <table className="hpi-table text-left text-xs">
+              <thead>
+                <tr className="text-xs font-semibold text-[var(--ink)]">
+                  <th className="px-3.5 py-2.5">Host Protein</th>
+                  <th className="px-3.5 py-2.5">Host SwissProt</th>
+                  <th className="px-3.5 py-2.5">Pathogen Protein</th>
+                  <th className="px-3.5 py-2.5">Pathogen SwissProt</th>
+                  <th className="px-3.5 py-2.5">Probability</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-[var(--line)]">
                 {filteredInteractions.map((interaction) => (
-                  <tr key={interaction.id} className="border-b border-ink/12">
-                    <td className="px-4 py-3 text-sm font-semibold text-ink">{interaction.hostProtein}</td>
-                    <td className="px-4 py-3 text-sm text-ink/80">{interaction.hostHit || "no hit"}</td>
-                    <td className="px-4 py-3 text-sm font-semibold text-ink">{interaction.pathogenProtein}</td>
-                    <td className="px-4 py-3 text-sm text-ink/80">{interaction.pathogenHit || "no hit"}</td>
-                    <td className="px-4 py-3">
-                      <span className="rounded-full border border-cobalt/18 bg-cobalt/8 px-3 py-2 font-mono text-xs text-cobalt">
-                        {Number(interaction.confidence || 0).toFixed(4)}
-                      </span>
+                  <tr key={interaction.id}>
+                    <th scope="row" className="px-3.5 py-2 font-mono font-semibold text-[var(--host)]">
+                      {interaction.hostProtein}
+                    </th>
+                    <td className="px-3.5 py-2 font-mono text-[var(--muted)]">
+                      {interaction.hostHit || "—"}
+                    </td>
+                    <td className="px-3.5 py-2 font-mono font-semibold text-[var(--pathogen)]">
+                      {interaction.pathogenProtein}
+                    </td>
+                    <td className="px-3.5 py-2 font-mono text-[var(--muted)]">
+                      {interaction.pathogenHit || "—"}
+                    </td>
+                    <td className="px-3.5 py-2 font-mono font-semibold text-[var(--ink)]">
+                      {interaction.confidence ? Number(interaction.confidence).toFixed(4) : "Curated"}
                     </td>
                   </tr>
                 ))}
-                {!filteredInteractions.length ? (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-6 text-sm text-ink/74">
-                      No interactions are available for the current selection.
-                    </td>
-                  </tr>
-                ) : null}
               </tbody>
             </table>
           </div>
         ) : null}
-      </div>
-    </>
+      </section>
+    </div>
   );
 }

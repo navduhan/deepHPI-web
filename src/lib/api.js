@@ -1,4 +1,6 @@
-const API_BASE = (process.env.NEXT_PUBLIC_BASE_PATH || "").replace(/\/$/, "");
+import { BASE_PATH } from "./base-path";
+
+const API_BASE = BASE_PATH;
 
 function jobToken(jobId) {
   if (typeof window === "undefined") return "";

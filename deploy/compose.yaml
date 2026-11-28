@@ -12,11 +12,12 @@ services:
     container_name: deephpi-web
     user: "${DOCKER_UID:-1000}:${DOCKER_GID:-1000}"
     restart: unless-stopped
-    expose: ["3220"]
+    expose: ["3225"]
     environment:
-      PORT: "3220"
+      PORT: "3225"
       HOSTNAME: "0.0.0.0"
       NEXT_PUBLIC_BASE_PATH: ${NEXT_PUBLIC_BASE_PATH:-/deepHPI}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:?set TURNSTILE_SITE_KEY}
       BIOCLUSTER_HOST: ${BIOCLUSTER_HOST:?set BIOCLUSTER_HOST}
       BIOCLUSTER_PORT: ${BIOCLUSTER_PORT:-22}
       BIOCLUSTER_USER: ${BIOCLUSTER_USER:?set BIOCLUSTER_USER}
@@ -40,7 +41,6 @@ services:
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:?set TURNSTILE_SECRET_KEY}
       JOB_OWNER_HMAC_SECRET: ${JOB_OWNER_HMAC_SECRET:?set JOB_OWNER_HMAC_SECRET}
     volumes:
-      - ../public/download:/app/public/download:ro,Z
       - ./data/jobs:/app/data/jobs:Z
     read_only: true
     tmpfs:
@@ -60,7 +60,7 @@ services:
     mem_limit: 1g
     networks: [frontend, egress]
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3220/deepHPI').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3225/deepHPI').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -71,7 +71,7 @@ services:
     container_name: deephpi-gateway
     restart: unless-stopped
     depends_on: [app]
-    ports: ["${PUBLIC_BIND_ADDRESS:-127.0.0.1}:3220:3220"]
+    ports: ["${PUBLIC_BIND_ADDRESS:-127.0.0.1}:3225:3225"]
     environment:
       NGINX_ENVSUBST_FILTER: TRUSTED_PROXY_CIDR
       TRUSTED_PROXY_CIDR: ${TRUSTED_PROXY_CIDR:?set TRUSTED_PROXY_CIDR}
@@ -91,6 +91,12 @@ services:
         max-file: "3"
     mem_limit: 128m
     networks: [frontend, egress]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3225/deepHPI || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
 
 networks:
   frontend:

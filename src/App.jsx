@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppShell } from "./components/AppShell";
+import { BASE_PATH } from "./lib/base-path";
 import {
   AboutPage,
   CovidPage,
@@ -13,40 +14,22 @@ import {
 } from "./pages";
 
 function normalizePath(pathname) {
-  if (!pathname) {
-    return "/";
-  }
-
-  const normalized = pathname.endsWith("/") && pathname !== "/" ? pathname.slice(0, -1) : pathname;
+  if (!pathname) return "/";
+  const clean = pathname.split("?")[0] || "/";
+  const normalized = clean.endsWith("/") && clean !== "/" ? clean.slice(0, -1) : clean;
   return normalized || "/";
 }
 
-function matchRoute(pathname) {
+function matchRoute(pathname, search = "") {
   const path = normalizePath(pathname);
+  const query = new URLSearchParams(search);
 
-  if (path === "/") {
-    return { page: "home", params: {} };
-  }
-
-  if (path === "/submit") {
-    return { page: "submit", params: {} };
-  }
-
-  if (path === "/about") {
-    return { page: "about", params: {} };
-  }
-
-  if (path === "/datasets") {
-    return { page: "datasets", params: {} };
-  }
-
-  if (path === "/help") {
-    return { page: "help", params: {} };
-  }
-
-  if (path === "/human-covid-ppi") {
-    return { page: "covid", params: {} };
-  }
+  if (path === "/") return { page: "home", params: {} };
+  if (path === "/submit") return { page: "submit", params: { model: query.get("model") } };
+  if (path === "/about") return { page: "about", params: {} };
+  if (path === "/datasets") return { page: "datasets", params: {} };
+  if (path === "/help") return { page: "help", params: {} };
+  if (path === "/human-covid-ppi") return { page: "covid", params: {} };
 
   const covidNetworkMatch = path.match(/^\/human-covid-ppi\/([^/]+)$/);
   if (covidNetworkMatch) {
@@ -67,43 +50,57 @@ function matchRoute(pathname) {
 }
 
 export default function App() {
-  const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
-  const currentBrowserPath = useCallback(() => {
-    const path = window.location.pathname;
-    return normalizePath(basePath && path.startsWith(basePath) ? path.slice(basePath.length) || "/" : path);
+  const basePath = BASE_PATH;
+  const readLocation = useCallback(() => {
+    const rawPath = window.location.pathname;
+    const stripped =
+      basePath && rawPath.startsWith(basePath)
+        ? rawPath.slice(basePath.length) || "/"
+        : rawPath;
+    return {
+      pathname: normalizePath(stripped),
+      search: window.location.search || "",
+    };
   }, [basePath]);
-  const [pathname, setPathname] = useState("/");
+
+  const [loc, setLoc] = useState({ pathname: "/", search: "" });
 
   useEffect(() => {
-    setPathname(currentBrowserPath());
-    const onPopState = () => setPathname(currentBrowserPath());
+    setLoc(readLocation());
+    const onPopState = () => setLoc(readLocation());
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, [currentBrowserPath]);
+  }, [readLocation]);
 
-  const navigate = (target) => {
-    const nextPath = normalizePath(target);
-    if (nextPath === pathname) {
-      return;
-    }
+  const navigate = useCallback(
+    (target) => {
+      const [rawTargetPath, rawQuery = ""] = String(target).split("?");
+      const nextPath = normalizePath(rawTargetPath);
+      const nextSearch = rawQuery ? `?${rawQuery}` : "";
+      if (nextPath === loc.pathname && nextSearch === loc.search) return;
 
-    window.history.pushState({}, "", `${basePath}${nextPath}`);
-    setPathname(nextPath);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+      const destination =
+        nextPath === "/" && basePath
+          ? `${basePath}${nextSearch}`
+          : `${basePath}${nextPath}${nextSearch}`;
+      window.history.pushState({}, "", destination);
+      setLoc({ pathname: nextPath, search: nextSearch });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    },
+    [basePath, loc.pathname, loc.search],
+  );
 
-  const route = useMemo(() => matchRoute(pathname), [pathname]);
+  const route = useMemo(() => matchRoute(loc.pathname, loc.search), [loc.pathname, loc.search]);
 
   let page = <NotFoundPage navigate={navigate} />;
-
   if (route.page === "home") {
     page = <HomePage navigate={navigate} />;
   } else if (route.page === "submit") {
-    page = <SubmitPage navigate={navigate} />;
+    page = <SubmitPage navigate={navigate} initialModel={route.params.model} />;
   } else if (route.page === "about") {
-    page = <AboutPage />;
+    page = <AboutPage navigate={navigate} />;
   } else if (route.page === "datasets") {
-    page = <DatasetsPage />;
+    page = <DatasetsPage navigate={navigate} />;
   } else if (route.page === "help") {
     page = <HelpPage navigate={navigate} />;
   } else if (route.page === "covid") {
@@ -116,5 +113,9 @@ export default function App() {
     page = <NetworkPage jobId={route.params.jobId} navigate={navigate} />;
   }
 
-  return <AppShell currentPath={pathname} navigate={navigate}>{page}</AppShell>;
+  return (
+    <AppShell currentPath={loc.pathname} navigate={navigate}>
+      {page}
+    </AppShell>
+  );
 }

@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-function downloadRows(rows) {
+function exportTable(rows, delimiter, filename, mime) {
   const header = [
     "Row",
     "Host Protein",
@@ -17,8 +17,13 @@ function downloadRows(rows) {
     "Pathogen Sequence",
     "Confidence Score",
   ];
+  const formatRow = (values) =>
+    delimiter === ","
+      ? values.map((v) => `"${String(v ?? "").replaceAll('"', '""')}"`).join(",")
+      : values.map((v) => String(v ?? "")).join("\t");
+
   const body = rows.map((row) =>
-    [
+    formatRow([
       row.Row,
       row["Host Protein"],
       row["Host Hit"] || "",
@@ -33,19 +38,22 @@ function downloadRows(rows) {
       row["Pathogen GO"] || "",
       row["Pathogen Sequence"],
       row["Confidence Score"],
-    ].join("\t"),
+    ]),
   );
-  const blob = new Blob([[header.join("\t"), ...body].join("\n")], { type: "text/tab-separated-values" });
+  const blob = new Blob([[formatRow(header), ...body].join("\n")], { type: mime });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "DeepHPI-results.tsv";
+  link.download = filename;
   link.click();
   URL.revokeObjectURL(url);
 }
 
 export function ResultsTable({ rows }) {
   const [activeRow, setActiveRow] = useState(null);
+  const [query, setQuery] = useState("");
+  const dialogRef = useRef(null);
+  const pressedOutsideRef = useRef(false);
 
   const sortedRows = useMemo(
     () =>
@@ -56,28 +64,87 @@ export function ResultsTable({ rows }) {
     [rows],
   );
 
-  const goPreview = (value) => {
-    if (!value) {
-      return "no GO";
+  const filteredRows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return sortedRows;
+    return sortedRows.filter((row) =>
+      [
+        row["Host Protein"],
+        row["Host Hit"],
+        row["Host GO"],
+        row["Pathogen Protein"],
+        row["Pathogen Hit"],
+        row["Pathogen GO"],
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [query, sortedRows]);
+
+  useEffect(() => {
+    const dlg = dialogRef.current;
+    if (!dlg) return;
+    if (activeRow && !dlg.open) {
+      dlg.showModal();
+    } else if (!activeRow && dlg.open) {
+      dlg.close();
+      dlg.returnValue = "";
     }
+  }, [activeRow]);
+
+  const closeViewer = () => {
+    const dlg = dialogRef.current;
+    if (dlg?.open) {
+      dlg.close();
+      dlg.returnValue = "";
+    }
+    setActiveRow(null);
+  };
+
+  const isOutsideDialog = (event) => {
+    const dlg = dialogRef.current;
+    if (!dlg) return false;
+    const rect = dlg.getBoundingClientRect();
+    return (
+      event.clientX < rect.left ||
+      event.clientX > rect.right ||
+      event.clientY < rect.top ||
+      event.clientY > rect.bottom
+    );
+  };
+
+  const handlePointerDown = (event) => {
+    if (typeof HTMLDialogElement !== "undefined" && "closedBy" in HTMLDialogElement.prototype) return;
+    pressedOutsideRef.current = isOutsideDialog(event);
+  };
+
+  const handlePointerUp = (event) => {
+    if (typeof HTMLDialogElement !== "undefined" && "closedBy" in HTMLDialogElement.prototype) return;
+    if (pressedOutsideRef.current && isOutsideDialog(event)) {
+      closeViewer();
+    }
+    pressedOutsideRef.current = false;
+  };
+
+  const goPreview = (value) => {
+    if (!value) return "—";
     const terms = value
       .split(";")
       .map((term) => term.trim())
       .filter(Boolean);
-    if (terms.length <= 3) {
-      return terms.join("; ");
-    }
-    return `${terms.slice(0, 3).join("; ")} ...`;
+    return terms.length <= 2 ? terms.join("; ") : `${terms.slice(0, 2).join("; ")} (+${terms.length - 2})`;
   };
 
   if (!sortedRows.length) {
     return (
-      <div className="paper-panel atlas-ring rounded-[1.8rem] p-8 text-center">
-        <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-ink/58">Results</p>
-        <h3 className="mt-3 text-2xl font-semibold text-ink">No positive interactions were returned</h3>
-        <p className="mt-3 text-sm leading-7 text-ink/80">
-          DeepHPI completed the submitted run and no host-pathogen pairs crossed the current
-          positive threshold.
+      <div className="border-y border-[var(--line)] py-8">
+        <h3 className="text-base font-bold text-[var(--ink)]">
+          No candidate pairs crossed the positive interaction threshold (P ≥ 0.50)
+        </h3>
+        <p className="mt-1 max-w-2xl text-sm text-[var(--muted)]">
+          All submitted host–pathogen pairs were evaluated cleanly, and none exceeded the 0.50
+          probability cutoff under the selected kingdom model and descriptor profile.
         </p>
       </div>
     );
@@ -85,166 +152,226 @@ export function ResultsTable({ rows }) {
 
   return (
     <>
-      <div className="paper-panel atlas-ring rounded-[1.8rem] overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/12 px-5 py-4">
-          <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-ink/58">Ranked interactions</p>
-            <p className="mt-1 text-sm text-ink/78">
-              Sorted by DeepHPI confidence score across the predicted positive interaction set.
-            </p>
+      <section className="space-y-3">
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <h2 id="deephpi-results-heading" className="text-base font-bold text-[var(--ink)]">
+            Predicted host–pathogen pairs ({filteredRows.length.toLocaleString()} of{" "}
+            {sortedRows.length.toLocaleString()})
+          </h2>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <search>
+              <label htmlFor="results-filter" className="visually-hidden">
+                Filter predicted pairs by protein ID, SwissProt hit, or GO term
+              </label>
+              <input
+                id="results-filter"
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder="Filter protein, SwissProt, GO…"
+                className="hpi-field !w-56 !px-3 !py-1.5 text-xs"
+              />
+            </search>
+            <button
+              type="button"
+              onClick={() =>
+                exportTable(sortedRows, "\t", "DeepHPI-results.tsv", "text/tab-separated-values")
+              }
+              className="btn-primary !min-h-0 !px-3 !py-1.5 !text-xs"
+            >
+              Download TSV
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                exportTable(sortedRows, ",", "DeepHPI-results.csv", "text/csv;charset=utf-8")
+              }
+              className="btn-outline !min-h-0 !px-3 !py-1.5 !text-xs"
+            >
+              CSV
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => downloadRows(sortedRows)}
-            className="rounded-full bg-panel px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-white transition hover:bg-[#223552]"
-          >
-            Download TSV
-          </button>
         </div>
 
-        <div className="max-h-[520px] overflow-auto">
-          <table className="min-w-full border-collapse text-left">
-            <thead className="sticky top-0 z-10 bg-panel text-white">
-              <tr>
-                <th className="px-4 py-3 font-mono text-[11px] uppercase tracking-[0.2em]">Rank</th>
-                <th className="px-4 py-3 font-mono text-[11px] uppercase tracking-[0.2em]">Host protein</th>
-                <th className="px-4 py-3 font-mono text-[11px] uppercase tracking-[0.2em]">Host SwissProt</th>
-                <th className="px-4 py-3 font-mono text-[11px] uppercase tracking-[0.2em]">Host GO</th>
-                <th className="px-4 py-3 font-mono text-[11px] uppercase tracking-[0.2em]">Pathogen protein</th>
-                <th className="px-4 py-3 font-mono text-[11px] uppercase tracking-[0.2em]">Pathogen SwissProt</th>
-                <th className="px-4 py-3 font-mono text-[11px] uppercase tracking-[0.2em]">Pathogen GO</th>
-                <th className="px-4 py-3 font-mono text-[11px] uppercase tracking-[0.2em]">Confidence</th>
-                <th className="px-4 py-3 font-mono text-[11px] uppercase tracking-[0.2em]">Sequences</th>
+        <div
+          tabIndex={0}
+          role="region"
+          aria-labelledby="deephpi-results-heading"
+          className="hpi-table-region"
+        >
+          <table className="hpi-table hpi-table-responsive text-left text-xs">
+            <thead>
+              <tr className="text-xs font-semibold text-[var(--ink)]">
+                <th className="px-3.5 py-2.5">Host Protein</th>
+                <th className="px-3.5 py-2.5">Rank</th>
+                <th className="px-3.5 py-2.5">Host SwissProt</th>
+                <th className="px-3.5 py-2.5">Host GO</th>
+                <th className="px-3.5 py-2.5">Pathogen Protein</th>
+                <th className="px-3.5 py-2.5">Pathogen SwissProt</th>
+                <th className="px-3.5 py-2.5">Pathogen GO</th>
+                <th className="px-3.5 py-2.5">Probability</th>
+                <th className="px-3.5 py-2.5 text-right">Sequences</th>
               </tr>
             </thead>
-            <tbody>
-              {sortedRows.map((row, index) => (
-                <tr key={`${row["Host Protein"]}-${row["Pathogen Protein"]}`} className="border-b border-ink/12">
-                  <td className="px-4 py-3 text-sm text-ink/84">{index + 1}</td>
-                  <td className="px-4 py-3">
-                    <p className="font-semibold text-ink">{row["Host Protein"]}</p>
-                  </td>
-                  <td className="px-4 py-3 text-sm text-ink/80">
-                    {row["Host Hit"] && row["Host Hit"] !== "no hit" ? (
-                      <a
-                        href={`https://www.uniprot.org/uniprot/${row["Host Hit"]}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="font-semibold text-cobalt"
-                      >
-                        {row["Host Hit"]}
-                      </a>
-                    ) : (
-                      "no hit"
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-sm text-ink/80">
-                    <div className="max-w-[18rem]" title={row["Host GO"] || ""}>
-                      {goPreview(row["Host GO"])}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <p className="font-semibold text-ink">{row["Pathogen Protein"]}</p>
-                  </td>
-                  <td className="px-4 py-3 text-sm text-ink/80">
-                    {row["Pathogen Hit"] && row["Pathogen Hit"] !== "no hit" ? (
-                      <a
-                        href={`https://www.uniprot.org/uniprot/${row["Pathogen Hit"]}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="font-semibold text-cobalt"
-                      >
-                        {row["Pathogen Hit"]}
-                      </a>
-                    ) : (
-                      "no hit"
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-sm text-ink/80">
-                    <div className="max-w-[18rem]" title={row["Pathogen GO"] || ""}>
-                      {goPreview(row["Pathogen GO"])}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="rounded-full border border-cobalt/18 bg-cobalt/8 px-3 py-2 font-mono text-xs text-cobalt">
-                      {Number(row["Confidence Score"] || 0).toFixed(4)}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <button
-                      type="button"
-                      onClick={() => setActiveRow(row)}
-                      className="rounded-full border border-cobalt/24 bg-white px-4 py-2 text-xs font-semibold text-cobalt transition hover:border-cobalt hover:bg-cobalt/6"
+            <tbody className="divide-y divide-[var(--line)]">
+              {filteredRows.map((row, index) => {
+                const score = Number(row["Confidence Score"] || 0);
+                return (
+                  <tr key={`${row["Host Protein"]}-${row["Pathogen Protein"]}-${index}`}>
+                    <th scope="row" className="px-3.5 py-2.5 font-mono font-semibold text-[var(--host)]">
+                      {row["Host Protein"]}
+                    </th>
+                    <td data-label="Rank" className="px-3.5 py-2.5 font-mono text-[var(--muted)]">
+                      {index + 1}
+                    </td>
+                    <td data-label="Host SwissProt" className="px-3.5 py-2.5 font-mono">
+                      {row["Host Hit"] && row["Host Hit"] !== "no hit" ? (
+                        <a
+                          href={`https://www.uniprot.org/uniprotkb/${encodeURIComponent(row["Host Hit"])}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[var(--host)] underline underline-offset-2"
+                        >
+                          {row["Host Hit"]}
+                        </a>
+                      ) : (
+                        <span className="text-[var(--muted)]">—</span>
+                      )}
+                    </td>
+                    <td
+                      data-label="Host GO"
+                      className="max-w-[14rem] truncate px-3.5 py-2.5 text-[var(--muted)]"
+                      title={row["Host GO"] || ""}
                     >
-                      View
-                    </button>
-                  </td>
-                </tr>
-              ))}
+                      {goPreview(row["Host GO"])}
+                    </td>
+                    <td
+                      data-label="Pathogen Protein"
+                      className="px-3.5 py-2.5 font-mono font-semibold text-[var(--pathogen)]"
+                    >
+                      {row["Pathogen Protein"]}
+                    </td>
+                    <td data-label="Pathogen SwissProt" className="px-3.5 py-2.5 font-mono">
+                      {row["Pathogen Hit"] && row["Pathogen Hit"] !== "no hit" ? (
+                        <a
+                          href={`https://www.uniprot.org/uniprotkb/${encodeURIComponent(row["Pathogen Hit"])}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[var(--pathogen)] underline underline-offset-2"
+                        >
+                          {row["Pathogen Hit"]}
+                        </a>
+                      ) : (
+                        <span className="text-[var(--muted)]">—</span>
+                      )}
+                    </td>
+                    <td
+                      data-label="Pathogen GO"
+                      className="max-w-[14rem] truncate px-3.5 py-2.5 text-[var(--muted)]"
+                      title={row["Pathogen GO"] || ""}
+                    >
+                      {goPreview(row["Pathogen GO"])}
+                    </td>
+                    <td data-label="Probability" className="px-3.5 py-2.5 font-mono font-semibold text-[var(--ink)]">
+                      {score.toFixed(4)}
+                    </td>
+                    <td data-label="Sequences" className="px-3.5 py-2.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => setActiveRow(row)}
+                        className="font-medium text-[var(--host)] underline underline-offset-2"
+                      >
+                        View
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
 
-      {activeRow ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b1e31]/45 p-4">
-          <div className="paper-panel atlas-ring max-h-[88vh] w-full max-w-5xl overflow-auto rounded-[1.75rem] p-5 md:p-6">
-            <div className="flex items-start justify-between gap-4">
+      <dialog
+        ref={dialogRef}
+        closedby="any"
+        aria-labelledby="deephpi-seq-modal-title"
+        onClose={() => setActiveRow(null)}
+        onPointerDown={handlePointerDown}
+        onPointerUp={handlePointerUp}
+      >
+        {activeRow ? (
+          <div className="p-6">
+            <div className="flex items-start justify-between gap-4 border-b border-[var(--line)] pb-4">
               <div>
-                <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-cobalt">Sequence viewer</p>
-                <h3 className="mt-2 text-2xl font-semibold text-ink">
-                  {activeRow["Host Protein"]} and {activeRow["Pathogen Protein"]}
-                </h3>
+                <p className="sci-kicker">Pairwise Sequence &amp; SwissProt Homology</p>
+                <h1 id="deephpi-seq-modal-title" className="mt-0.5 font-mono text-base font-bold text-[var(--ink)]">
+                  <span className="text-[var(--host)]">{activeRow["Host Protein"]}</span>
+                  <span className="mx-2 text-[var(--muted)]">×</span>
+                  <span className="text-[var(--pathogen)]">{activeRow["Pathogen Protein"]}</span>
+                </h1>
               </div>
-              <button
-                type="button"
-                onClick={() => setActiveRow(null)}
-                className="rounded-full border border-ink/14 bg-white px-4 py-2 text-sm font-semibold text-ink transition hover:border-cobalt/24"
-              >
-                Close
-              </button>
+              <form method="dialog">
+                <button
+                  type="submit"
+                  onClick={closeViewer}
+                  className="btn-outline !min-h-0 !px-3 !py-1 !text-xs"
+                >
+                  Close
+                </button>
+              </form>
             </div>
 
-            <div className="mt-5 grid gap-5 xl:grid-cols-2">
-              <div className="rounded-[1.25rem] border border-ink/14 bg-white p-4">
-                <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-cobalt">Host annotation</p>
-                <p className="mt-2 text-sm text-ink/80">
-                  Hit: {activeRow["Host Hit"] || "no hit"}
+            <div className="mt-5 grid gap-6 lg:grid-cols-2 text-xs">
+              <div className="space-y-2">
+                <p className="font-bold text-[var(--host)]">Host Target</p>
+                <p className="font-medium text-[var(--ink)]">
+                  SwissProt: {activeRow["Host Hit"] || "no hit"}
                 </p>
-                {activeRow["Host Description"] ? <p className="mt-2 text-sm leading-6 text-ink/80">{activeRow["Host Description"]}</p> : null}
-                {activeRow["Host Organism"] ? <p className="mt-2 text-sm text-ink/70">{activeRow["Host Organism"]}</p> : null}
-                {activeRow["Host GO"] ? <p className="mt-2 break-all text-xs leading-6 text-ink/70">{activeRow["Host GO"]}</p> : null}
-              </div>
-
-              <div className="rounded-[1.25rem] border border-ink/14 bg-white p-4">
-                <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-cobalt">Pathogen annotation</p>
-                <p className="mt-2 text-sm text-ink/80">
-                  Hit: {activeRow["Pathogen Hit"] || "no hit"}
-                </p>
-                {activeRow["Pathogen Description"] ? <p className="mt-2 text-sm leading-6 text-ink/80">{activeRow["Pathogen Description"]}</p> : null}
-                {activeRow["Pathogen Organism"] ? <p className="mt-2 text-sm text-ink/70">{activeRow["Pathogen Organism"]}</p> : null}
-                {activeRow["Pathogen GO"] ? <p className="mt-2 break-all text-xs leading-6 text-ink/70">{activeRow["Pathogen GO"]}</p> : null}
-              </div>
-
-              <div className="rounded-[1.25rem] border border-ink/14 bg-white p-4">
-                <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-cobalt">Host sequence</p>
-                <p className="mt-2 text-base font-semibold text-ink">{activeRow["Host Protein"]}</p>
-                <pre className="mt-4 overflow-auto whitespace-pre-wrap break-all rounded-[1rem] bg-paper px-4 py-4 font-mono text-xs leading-6 text-ink">
+                {activeRow["Host Description"] ? (
+                  <p className="text-[var(--muted)]">{activeRow["Host Description"]}</p>
+                ) : null}
+                {activeRow["Host Organism"] ? (
+                  <p className="italic text-[var(--muted)]">{activeRow["Host Organism"]}</p>
+                ) : null}
+                {activeRow["Host GO"] ? (
+                  <p className="break-all font-mono text-[11px] text-[var(--muted)]">
+                    {activeRow["Host GO"]}
+                  </p>
+                ) : null}
+                <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded border border-[var(--line)] bg-[var(--subtle)] p-3 font-mono text-[11px] leading-5 text-[var(--ink)]">
                   {activeRow["Host Sequence"]}
                 </pre>
               </div>
 
-              <div className="rounded-[1.25rem] border border-ink/14 bg-white p-4">
-                <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-cobalt">Pathogen sequence</p>
-                <p className="mt-2 text-base font-semibold text-ink">{activeRow["Pathogen Protein"]}</p>
-                <pre className="mt-4 overflow-auto whitespace-pre-wrap break-all rounded-[1rem] bg-paper px-4 py-4 font-mono text-xs leading-6 text-ink">
+              <div className="space-y-2 lg:border-l lg:border-[var(--line)] lg:pl-6">
+                <p className="font-bold text-[var(--pathogen)]">Pathogen Protein</p>
+                <p className="font-medium text-[var(--ink)]">
+                  SwissProt: {activeRow["Pathogen Hit"] || "no hit"}
+                </p>
+                {activeRow["Pathogen Description"] ? (
+                  <p className="text-[var(--muted)]">{activeRow["Pathogen Description"]}</p>
+                ) : null}
+                {activeRow["Pathogen Organism"] ? (
+                  <p className="italic text-[var(--muted)]">{activeRow["Pathogen Organism"]}</p>
+                ) : null}
+                {activeRow["Pathogen GO"] ? (
+                  <p className="break-all font-mono text-[11px] text-[var(--muted)]">
+                    {activeRow["Pathogen GO"]}
+                  </p>
+                ) : null}
+                <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded border border-[var(--line)] bg-[var(--subtle)] p-3 font-mono text-[11px] leading-5 text-[var(--ink)]">
                   {activeRow["Pathogen Sequence"]}
                 </pre>
               </div>
             </div>
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </dialog>
     </>
   );
 }

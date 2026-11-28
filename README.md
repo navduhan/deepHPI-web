@@ -1,10 +1,10 @@
 # deepHPI-web
 
-This repository contains only the DeepHPI Next.js website, secured API gateway, and deployment
-configuration. The prediction program is maintained separately in the sibling `deepHPI/`
-directory and is installed independently on the HPC. The existing interface, page structure,
-result table, and network viewer are retained. Public requests terminate at the Next.js API; the
-HPC does not expose a web port.
+This repository contains the **deepHPI** Next.js web application, secured API gateway, and container
+deployment configuration (*Briefings in Bioinformatics*, 2022;23(3):bbac125; DOI: `10.1093/bib/bbac125`).
+The prediction engine is maintained separately in the sibling `deepHPI/` directory and installed
+independently on the compute cluster. Public requests terminate at the Next.js API behind the gateway
+on port `3225` (`/deepHPI`); the compute cluster does not expose a web port.
 
 ## Architecture
 

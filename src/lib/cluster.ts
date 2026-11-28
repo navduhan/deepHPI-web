@@ -70,7 +70,7 @@ export async function submitClusterJob(input: {
     ].join(" ");
     const response = await execRemote(client, command);
     const clusterJobId = response.match(/^(\d+)/)?.[1];
-    if (!clusterJobId) throw new Error("SLURM did not return a valid job ID.");
+    if (!clusterJobId) throw new Error("Prediction engine did not return a valid job identifier.");
     return { clusterJobId, remoteDir };
   } catch (error) {
     await execRemote(client, `rm -rf -- ${quote(remoteDir)}`).catch(() => {});
@@ -81,8 +81,17 @@ export async function submitClusterJob(input: {
   }
 }
 
+const STAGE_LABELS: Record<string, string> = {
+  PENDING: "Queued",
+  CONFIGURING: "Preparing sequences",
+  RUNNING: "Scoring interactions",
+  COMPLETING: "Finalizing annotations",
+  RESIZING: "Scoring interactions",
+  SUSPENDED: "Queued",
+};
+
 export async function inspectClusterJob(clusterJobId: string, remoteDir: string) {
-  if (!/^\d+$/.test(clusterJobId)) throw new Error("Invalid SLURM job identifier.");
+  if (!/^\d+$/.test(clusterJobId)) throw new Error("Invalid job identifier.");
   const client = await connect();
   let sftp: SFTPWrapper | undefined;
   try {
@@ -93,11 +102,16 @@ export async function inspectClusterJob(clusterJobId: string, remoteDir: string)
     }
     const normalized = state.toUpperCase();
     const activeStates = new Set(["PENDING", "CONFIGURING", "RUNNING", "COMPLETING", "RESIZING", "SUSPENDED"]);
-    if (activeStates.has(normalized)) return { status: normalized === "PENDING" || normalized === "CONFIGURING" ? "queued" : "running", state: normalized } as const;
+    if (activeStates.has(normalized)) {
+      return {
+        status: normalized === "PENDING" || normalized === "CONFIGURING" ? "queued" : "running",
+        state: STAGE_LABELS[normalized] || "Processing",
+      } as const;
+    }
     if (normalized !== "COMPLETED") {
       sftp = await openSftp(client);
       const workerStatus = await readRemote(sftp, `${remoteDir}/worker-status.json`).then(JSON.parse).catch(() => null);
-      return { status: "failed", state: normalized, error: workerStatus?.error || `SLURM job ended with state ${normalized}.` } as const;
+      return { status: "failed", state: "Failed", error: workerStatus?.error || `Prediction run ended unexpectedly (${normalized}).` } as const;
     }
     sftp = await openSftp(client);
     const [resultText, networkText, statusText] = await Promise.all([

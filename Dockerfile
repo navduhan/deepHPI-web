@@ -20,7 +20,7 @@ FROM node:22-bookworm-slim AS runner
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     HOSTNAME=0.0.0.0 \
-    PORT=3220
+    PORT=3225
 WORKDIR /app
 
 RUN apt-get update \
@@ -34,9 +34,8 @@ RUN apt-get update \
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
-RUN mkdir -p /app/public/download && chown nextjs:nodejs /app/public/download
 
 USER nextjs
-EXPOSE 3220
+EXPOSE 3225
 ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["node", "server.js"]

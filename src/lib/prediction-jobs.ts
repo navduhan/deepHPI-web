@@ -83,7 +83,7 @@ export async function createPredictionJob(input: Omit<JobRecord, "clusterJobId" 
     const submitted = await submitClusterJob(input);
     const now = new Date().toISOString();
     const record: JobRecord = {
-      jobId: input.jobId, status: "queued", message: "Job accepted by the HPC scheduler.", createdAt: now, updatedAt: now,
+      jobId: input.jobId, status: "queued", message: "Prediction job queued for sequence feature extraction and CNN inference.", createdAt: now, updatedAt: now,
       model: input.model, feature: input.feature, hostInputType: input.hostInputType, pathogenInputType: input.pathogenInputType,
       hostSequenceCount: input.hostSequenceCount, pathogenSequenceCount: input.pathogenSequenceCount, pairwiseCount: input.pairwiseCount,
       tokenHash: input.tokenHash, ownerHash: input.ownerHash,
@@ -111,6 +111,6 @@ export async function readPredictionJob(jobId: string, refresh = true) {
   } else if (state.status === "failed") {
     record = await updateRecord(record, { status: "failed", message: "Prediction failed.", error: state.error });
   }
-  else record = await updateRecord(record, { status: state.status, message: state.status === "queued" ? "Waiting in the HPC queue." : "Prediction is running on HPC.", stage: state.state });
+  else record = await updateRecord(record, { status: state.status, message: state.status === "queued" ? "Prediction job is queued and awaiting execution." : "Scoring candidate host–pathogen pairs and annotating SwissProt/GO references.", stage: state.state });
   return record;
 }

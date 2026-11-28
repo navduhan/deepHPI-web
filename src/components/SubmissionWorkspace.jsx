@@ -1,254 +1,361 @@
-import { useMemo, useState } from "react";
-import { demoByModel, featureOptions, modelOptions, serviceLimits } from "../content/siteContent";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  demoByModel,
+  featureOptions,
+  modelOptions,
+  serviceLimits,
+} from "../content/siteContent";
 import { api } from "../lib/api";
+import { withBasePath } from "../lib/base-path";
 import TurnstileWidget from "./TurnstileWidget";
 import { ManuscriptCitation } from "./ServiceInformation";
 
-function countFastaBlocks(text) {
-  return text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.startsWith(">")).length;
+const ACCESSION_EXAMPLES = {
+  host: { uniprot: "P04637", ncbi: "NP_006248.1" },
+  pathogen: { uniprot: "P0DTC2", ncbi: "NP_705926.1" },
+};
+
+function countFastaStats(text) {
+  let records = 0;
+  let residues = 0;
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (line.startsWith(">")) {
+      records += 1;
+    } else {
+      residues += line.replace(/\s+/g, "").length;
+    }
+  }
+  return { records, residues };
 }
 
 function readLocalFile(file, onLoad) {
-  if (!file) {
-    return;
-  }
-
+  if (!file) return;
   const reader = new FileReader();
   reader.onload = () => onLoad(String(reader.result || ""));
   reader.readAsText(file);
 }
 
-function FeatureCard({ option, active, onClick }) {
-  return (
-    <label
-      className={`flex cursor-pointer items-center gap-2.5 rounded-[0.9rem] border px-3 py-3 text-left transition ${
-        active
-          ? "border-cobalt bg-[#eef5fb] text-cobalt shadow-[inset_0_0_0_1px_rgba(34,95,153,0.08)]"
-          : "border-ink/14 bg-white text-ink hover:border-cobalt/30"
-      }`}
-    >
-      <input type="radio" name="prediction-mode" value={option.id} checked={active} onChange={onClick} className="h-4 w-4 shrink-0 accent-[#225f99]" />
-      <span className="text-sm font-semibold">{option.label}</span>
-    </label>
-  );
-}
-
-function InputTypeSelector({ label, name, value, onChange }) {
-  const options = [
-    { id: "protein", shortLabel: "AA", label: "Amino acid" },
-    { id: "nucleotide", shortLabel: "NT", label: "Nucleotide" },
-  ];
-
-  return (
-    <fieldset className="min-w-0">
-      <legend className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink/55">{label}</legend>
-      <div className="mt-2 grid grid-cols-2 gap-2">
-        {options.map((option) => (
-          <label
-            key={option.id}
-            title={option.label}
-            className={`flex cursor-pointer items-center justify-center gap-2 rounded-[0.8rem] border px-2 py-3 text-xs font-bold transition ${
-              value === option.id
-                ? "border-cobalt bg-[#eef5fb] text-cobalt"
-                : "border-ink/14 bg-white text-ink hover:border-cobalt/30"
-            }`}
-          >
-            <input type="radio" name={name} value={option.id} checked={value === option.id} onChange={() => onChange(option.id)} className="h-4 w-4 shrink-0 accent-[#225f99]" />
-            <span>{option.shortLabel}</span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
-function AccessionFetcher({ tone, onLoad }) {
+function SequencePane({
+  pole,
+  title,
+  inputId,
+  accessionId,
+  seqType,
+  onSeqTypeChange,
+  value,
+  onChange,
+  onFileOrFetchLoad,
+  stats,
+}) {
   const [database, setDatabase] = useState("uniprot");
   const [accessions, setAccessions] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [fetching, setFetching] = useState(false);
+  const [fetchError, setFetchError] = useState("");
 
-  const fetchAccessions = async () => {
-    setError("");
-    setLoading(true);
+  const isPathogen = pole === "pathogen";
+  const sampleAccession = ACCESSION_EXAMPLES[pole][database];
+
+  const fetchAccessions = async (overrideId) => {
+    const target = typeof overrideId === "string" ? overrideId : accessions;
+    if (!target.trim() || fetching) return;
+    setFetching(true);
+    setFetchError("");
     try {
-      const result = await api.fetchAccessions(accessions, database);
-      onLoad(result.fasta);
-      setAccessions("");
-    } catch (fetchError) {
-      setError(fetchError.message);
+      const response = await api.fetchAccessions(target, database);
+      onFileOrFetchLoad(response.fasta);
+      if (typeof overrideId === "string") setAccessions(overrideId);
+    } catch (err) {
+      setFetchError(err.message);
     } finally {
-      setLoading(false);
+      setFetching(false);
     }
   };
 
   return (
-    <div className="mt-3 rounded-[0.9rem] border border-ink/12 bg-[#f5f7f8] p-3">
-      <div className="grid gap-2 md:grid-cols-[120px_minmax(0,1fr)_auto]">
-        <select value={database} onChange={(event) => setDatabase(event.target.value)} className="rounded-[0.75rem] border border-ink/14 bg-white px-3 py-2 text-sm outline-none">
-          <option value="uniprot">UniProt</option>
-          <option value="ncbi">NCBI Protein</option>
-        </select>
-        <input value={accessions} onChange={(event) => setAccessions(event.target.value)} className="rounded-[0.75rem] border border-ink/14 bg-white px-3 py-2 font-mono text-sm outline-none" placeholder="Accessions separated by spaces or commas" />
-        <button type="button" disabled={loading || !accessions.trim()} onClick={fetchAccessions} className={`rounded-full px-4 py-2 text-sm font-semibold text-white transition disabled:opacity-50 ${tone === "pathogen" ? "bg-[#d46a57] hover:bg-[#bb5947]" : "bg-panel hover:bg-cobalt"}`}>
-          {loading ? "Fetching..." : "Fetch"}
-        </button>
-      </div>
-      {error ? <p className="mt-2 text-sm text-crimson">{error}</p> : null}
-    </div>
-  );
-}
+    <div className="space-y-2.5">
+      {/* Clean Top Label + Inline Alphabet Radio Buttons + File Upload */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <label
+            htmlFor={inputId}
+            className={`text-sm font-bold ${
+              isPathogen ? "text-[var(--pathogen)]" : "text-[var(--host)]"
+            }`}
+          >
+            {title}
+          </label>
 
-function SequencePanel({ value, onChange, onFileLoad, onAccessionLoad, placeholder, compact = false, tone = "host" }) {
-  const toneClasses =
-    tone === "pathogen"
-      ? {
-          border: "focus:border-[#d46a57]",
-        }
-      : {
-          border: "focus:border-[#617b88]",
-        };
+          <fieldset className="inline-flex items-center gap-3 text-xs text-[var(--body)]">
+            <legend className="visually-hidden">{title} sequence alphabet</legend>
+            {[
+              ["protein", "Protein (AA)"],
+              ["nucleotide", "Nucleotide (CDS/ORF)"],
+            ].map(([val, optLabel]) => (
+              <label key={val} className="inline-flex cursor-pointer items-center gap-1.5">
+                <input
+                  type="radio"
+                  name={`${pole}-seq-type`}
+                  value={val}
+                  checked={seqType === val}
+                  onChange={() => onSeqTypeChange(val)}
+                  className="h-3.5 w-3.5"
+                />
+                <span>{optLabel}</span>
+              </label>
+            ))}
+          </fieldset>
+        </div>
 
-  return (
-    <div className="rounded-[1.1rem] border border-ink/14 bg-white p-3">
-      <div className="flex flex-wrap gap-2">
-        <label className={`cursor-pointer rounded-full px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-white transition ${
-          tone === "pathogen" ? "bg-[#d46a57] hover:bg-[#bf5947]" : "bg-panel hover:bg-cobalt"
-        }`}>
-          Upload FASTA
+        <label className="cursor-pointer text-xs font-medium text-[var(--brand)] underline underline-offset-2 hover:text-[var(--brand-dark)]">
+          <span>Upload FASTA file</span>
           <input
             type="file"
-            accept=".fa,.faa,.fasta,.txt"
-            className="hidden"
-            onChange={(event) => readLocalFile(event.target.files?.[0], onFileLoad)}
+            name={`${pole}File`}
+            accept=".fa,.faa,.fasta,.fna,.txt"
+            className="visually-hidden"
+            onChange={(e) => {
+              readLocalFile(e.target.files?.[0], onChange);
+              e.target.value = "";
+            }}
           />
         </label>
-        <span className="self-center text-sm text-ink/58">or paste FASTA below</span>
       </div>
 
+      {/* FASTA Textarea */}
       <textarea
+        id={inputId}
+        name={`${pole}Input`}
+        rows={10}
         value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className={`mt-3 w-full rounded-[0.9rem] border border-ink/14 bg-white px-4 py-3 font-mono text-sm leading-6 text-ink outline-none transition focus:bg-white ${toneClasses.border} ${
-          compact ? "min-h-[132px]" : "min-h-[164px]"
+        onChange={(e) => onChange(e.target.value)}
+        autoCorrect="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        placeholder={
+          seqType === "nucleotide"
+            ? `>${pole}_transcript_1\nATGGCCAGCAACAACCAGCCGCCGCAGAAGGAC...`
+            : `>${pole}_protein_1\nMASNNQPPQKDTQPGKEHVMNPIPQFTSPDY...`
+        }
+        className={`hpi-field resize-y font-mono text-xs leading-5 ${
+          isPathogen ? "hpi-field-pathogen" : "hpi-field-host"
         }`}
-        placeholder={placeholder}
       />
-      <AccessionFetcher tone={tone} onLoad={onAccessionLoad} />
-    </div>
-  );
-}
 
-function HelpModal({ open, onClose }) {
-  if (!open) {
-    return null;
-  }
+      {/* Clean Single-Line Footer: Count + Optional Accession Lookup */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
+        <span className="font-mono">
+          {stats.records.toLocaleString()} seqs · {stats.residues.toLocaleString()}{" "}
+          {seqType === "protein" ? "aa (≥30 aa/seq)" : "nt (TransDecoder ORF)"}
+        </span>
+        <span className="font-mono">max 500 seqs</span>
+      </div>
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#102843]/45 px-4 py-6">
-      <div className="paper-panel atlas-ring max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-[1.5rem] p-5 md:p-6">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-cobalt">Submission help</p>
-            <h3 className="mt-2 text-2xl font-semibold text-ink">Preparing a DeepHPI job</h3>
-          </div>
+      {seqType === "protein" ? (
+        <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs">
+          <span className="text-[var(--muted)]">Fetch accession:</span>
+          <fieldset className="inline-flex items-center gap-2.5 text-[var(--body)]">
+            <legend className="visually-hidden">{title} accession database</legend>
+            {[
+              ["uniprot", "UniProtKB"],
+              ["ncbi", "NCBI"],
+            ].map(([dbVal, dbLabel]) => (
+              <label key={dbVal} className="inline-flex cursor-pointer items-center gap-1">
+                <input
+                  type="radio"
+                  name={`${pole}-db`}
+                  value={dbVal}
+                  checked={database === dbVal}
+                  onChange={() => setDatabase(dbVal)}
+                  className="h-3.5 w-3.5"
+                />
+                <span>{dbLabel}</span>
+              </label>
+            ))}
+          </fieldset>
+
+          <label htmlFor={accessionId} className="visually-hidden">
+            Fetch {pole} protein accessions
+          </label>
+          <input
+            id={accessionId}
+            name={`${pole}Accessions`}
+            type="text"
+            value={accessions}
+            onChange={(e) => {
+              setAccessions(e.target.value);
+              if (fetchError) setFetchError("");
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void fetchAccessions();
+              }
+            }}
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder={`e.g. ${sampleAccession}`}
+            className="hpi-field min-w-[9rem] flex-1 !px-2.5 !py-1 font-mono text-xs"
+          />
+
           <button
             type="button"
-            onClick={onClose}
-            className="rounded-full border border-ink/14 bg-white px-4 py-2 text-sm font-semibold text-ink transition hover:border-panel/40"
+            disabled={fetching}
+            onClick={() => void fetchAccessions()}
+            className="btn-outline !min-h-0 !px-2.5 !py-1 !text-xs"
           >
-            Close
+            {fetching ? "Fetching…" : "Fetch"}
           </button>
-        </div>
 
-        <div className="mt-5 grid gap-4 md:grid-cols-2">
-          <div className="rounded-[1rem] border border-ink/12 bg-white px-4 py-4">
-            <h4 className="text-base font-semibold text-ink">Required input</h4>
-            <p className="mt-2 text-sm leading-7 text-ink/80">
-              Provide host and pathogen FASTA sequences by paste, upload, or protein accession retrieval. DeepHPI counts one sequence for each FASTA record beginning with <code>&gt;</code>.
-            </p>
-          </div>
-          <div className="rounded-[1rem] border border-ink/12 bg-white px-4 py-4">
-            <h4 className="text-base font-semibold text-ink">Pairwise restriction</h4>
-            <p className="mt-2 text-sm leading-7 text-ink/80">
-              Optionally provide a two-column tab-separated list of host and pathogen accessions to limit the screening space.
-            </p>
-          </div>
-          <div className="rounded-[1rem] border border-ink/12 bg-white px-4 py-4">
-            <h4 className="text-base font-semibold text-ink">Model family</h4>
-            <p className="mt-2 text-sm leading-7 text-ink/80">
-              Select the biological system that matches your study: plant-pathogen, human-bacteria, human-virus, or animal-pathogen.
-            </p>
-          </div>
-          <div className="rounded-[1rem] border border-ink/12 bg-white px-4 py-4">
-            <h4 className="text-base font-semibold text-ink">Prediction mode</h4>
-            <p className="mt-2 text-sm leading-7 text-ink/80">
-              Use <strong>Sensitive</strong> for more exhaustive screening or <strong>Faster</strong> for quicker runs with a lighter descriptor profile.
-            </p>
-          </div>
-        </div>
+          <button
+            type="button"
+            onClick={() => void fetchAccessions(sampleAccession)}
+            className="font-mono text-[11px] text-[var(--brand)] underline underline-offset-2"
+          >
+            try {sampleAccession}
+          </button>
 
-        <div className="mt-5 border-t border-ink/12 pt-5">
-          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-cobalt">Submission limits</p>
-          <h4 className="mt-2 text-xl font-semibold text-ink">Current limits for one prediction job</h4>
-          <p className="mt-2 text-sm leading-6 text-ink/72">
-            The full host-by-pathogen screen and an uploaded pairwise list are each limited to 10,000 candidate pairs.
-          </p>
-          <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-3">
-            {serviceLimits.map((limit) => (
-              <div key={limit.label} className="rounded-[0.9rem] border border-ink/12 bg-white px-3 py-3">
-                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink/62">{limit.label}</p>
-                <p className="mt-1 text-lg font-semibold text-ink">{limit.value}</p>
-                <p className="mt-1 text-xs leading-5 text-ink/68">{limit.note}</p>
-              </div>
-            ))}
-          </div>
+          {fetchError ? (
+            <p className="w-full text-xs font-medium text-[var(--danger)]">{fetchError}</p>
+          ) : null}
         </div>
-      </div>
+      ) : null}
     </div>
   );
 }
 
-export function SubmissionWorkspace({ navigate }) {
-  const [model, setModel] = useState("PP");
-  const [feature, setFeature] = useState("best");
-  const [hostInputType, setHostInputType] = useState("protein");
-  const [pathogenInputType, setPathogenInputType] = useState("protein");
+export function SubmissionWorkspace({ navigate, initialModel = null }) {
   const [hostInput, setHostInput] = useState("");
   const [pathogenInput, setPathogenInput] = useState("");
   const [pairwiseInput, setPairwiseInput] = useState("");
-  const [error, setError] = useState("");
+  const [hostInputType, setHostInputType] = useState("protein");
+  const [pathogenInputType, setPathogenInputType] = useState("protein");
+  const [model, setModel] = useState("PP");
+  const [feature, setFeature] = useState("best");
+  const [loadedDemoModel, setLoadedDemoModel] = useState(null);
   const [submitting, setSubmitting] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
+  const [error, setError] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
-  const [loadedDemoModel, setLoadedDemoModel] = useState(null);
+  const [securityConfig, setSecurityConfig] = useState({
+    loaded: false,
+    required: false,
+    siteKey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "",
+  });
 
-  const hostCount = useMemo(() => countFastaBlocks(hostInput), [hostInput]);
-  const pathogenCount = useMemo(() => countFastaBlocks(pathogenInput), [pathogenInput]);
+  const dialogRef = useRef(null);
+  const pressedOutsideRef = useRef(false);
+  const errorRef = useRef(null);
+
+  useEffect(() => {
+    if (initialModel && modelOptions.some((m) => m.id === initialModel)) {
+      setModel(initialModel);
+    }
+  }, [initialModel]);
+
+  useEffect(() => {
+    let active = true;
+    fetch(withBasePath("/api/security-config"), { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((cfg) => {
+        if (!active || !cfg) return;
+        setSecurityConfig({
+          loaded: true,
+          required: cfg.turnstileRequired === true,
+          siteKey:
+            typeof cfg.turnstileSiteKey === "string"
+              ? cfg.turnstileSiteKey
+              : process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "",
+        });
+      })
+      .catch(() => {
+        if (active) {
+          setSecurityConfig((prev) => ({ ...prev, loaded: true }));
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const hostStats = useMemo(() => countFastaStats(hostInput), [hostInput]);
+  const pathogenStats = useMemo(() => countFastaStats(pathogenInput), [pathogenInput]);
   const pairwiseCount = useMemo(
     () =>
       pairwiseInput
-        .split("\n")
-        .map((line) => line.trim())
+        .split(/\r?\n/)
+        .map((l) => l.trim())
         .filter(Boolean).length,
     [pairwiseInput],
   );
 
-  const activeModel = modelOptions.find((item) => item.id === model);
-  const activeFeature = featureOptions.find((item) => item.id === feature);
+  const cartesianPairs = hostStats.records * pathogenStats.records;
+  const candidatePairs = pairwiseCount > 0 ? pairwiseCount : cartesianPairs;
+  const activeModel = modelOptions.find((m) => m.id === model) || modelOptions[0];
+  const activeFeature = featureOptions.find((f) => f.id === feature) || featureOptions[0];
 
-  const loadDemo = () => {
-    const demo = demoByModel[model];
+  const openGuideModal = () => {
+    const dlg = dialogRef.current;
+    if (dlg && !dlg.open) {
+      dlg.showModal();
+    }
+  };
+
+  const closeGuideModal = () => {
+    const dlg = dialogRef.current;
+    if (dlg?.open) {
+      dlg.close();
+      dlg.returnValue = "";
+    }
+  };
+
+  const isOutsideDialog = (event) => {
+    const dlg = dialogRef.current;
+    if (!dlg) return false;
+    const rect = dlg.getBoundingClientRect();
+    return (
+      event.clientX < rect.left ||
+      event.clientX > rect.right ||
+      event.clientY < rect.top ||
+      event.clientY > rect.bottom
+    );
+  };
+
+  const handleDialogPointerDown = (event) => {
+    if (typeof HTMLDialogElement !== "undefined" && "closedBy" in HTMLDialogElement.prototype) {
+      return;
+    }
+    pressedOutsideRef.current = isOutsideDialog(event);
+  };
+
+  const handleDialogPointerUp = (event) => {
+    if (typeof HTMLDialogElement !== "undefined" && "closedBy" in HTMLDialogElement.prototype) {
+      return;
+    }
+    if (pressedOutsideRef.current && isOutsideDialog(event)) {
+      closeGuideModal();
+    }
+    pressedOutsideRef.current = false;
+  };
+
+  const focusError = (msg) => {
+    setError(msg);
+    requestAnimationFrame(() => errorRef.current?.focus());
+  };
+
+  const loadDemoFor = (targetModel) => {
+    const chosen = targetModel || model;
+    const demo = demoByModel[chosen];
+    if (!demo) return;
+    setModel(chosen);
     setHostInput(demo.host);
     setPathogenInput(demo.pathogen);
     setHostInputType("protein");
     setPathogenInputType("protein");
     setPairwiseInput("");
-    setLoadedDemoModel(model);
+    setLoadedDemoModel(chosen);
     setError("");
   };
 
@@ -262,18 +369,6 @@ export function SubmissionWorkspace({ navigate }) {
     setModel(nextModel);
   };
 
-  const changeHostInput = (value) => {
-    setHostInput(value);
-    setHostInputType("protein");
-    setLoadedDemoModel(null);
-  };
-
-  const changePathogenInput = (value) => {
-    setPathogenInput(value);
-    setPathogenInputType("protein");
-    setLoadedDemoModel(null);
-  };
-
   const clearForm = () => {
     setHostInput("");
     setPathogenInput("");
@@ -283,20 +378,32 @@ export function SubmissionWorkspace({ navigate }) {
     setPathogenInputType("protein");
     setLoadedDemoModel(null);
     setTurnstileToken("");
-    setTurnstileResetKey((value) => value + 1);
+    setTurnstileResetKey((v) => v + 1);
   };
 
   const onSubmit = async (event) => {
     event.preventDefault();
+    if (submitting) return;
     setError("");
 
-    if (!hostInput.trim() || !pathogenInput.trim()) {
-      setError("Both host and pathogen FASTA inputs are required.");
+    if (!hostInput.trim().startsWith(">") || !pathogenInput.trim().startsWith(">")) {
+      focusError(
+        "Provide valid FASTA records beginning with '>' for both Host and Pathogen sequences (or load a sample dataset above).",
+      );
+      return;
+    }
+    if (!pairwiseCount && cartesianPairs > 10000) {
+      focusError(
+        `The Cartesian screen (${cartesianPairs.toLocaleString()} pairs) exceeds the 10,000-pair limit. Submit fewer sequences or specify a tab-separated pairwise list.`,
+      );
+      return;
+    }
+    if (securityConfig.required && securityConfig.siteKey && !turnstileToken) {
+      focusError("Complete the submission verification check before starting the prediction.");
       return;
     }
 
     setSubmitting(true);
-
     try {
       const response = await api.submitJob({
         hostInput,
@@ -310,151 +417,374 @@ export function SubmissionWorkspace({ navigate }) {
       });
       navigate(`/results/${response.jobId}`);
     } catch (submissionError) {
-      setError(submissionError.message);
+      focusError(submissionError.message);
       setTurnstileToken("");
-      setTurnstileResetKey((value) => value + 1);
+      setTurnstileResetKey((v) => v + 1);
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <>
-      <HelpModal open={showHelp} onClose={() => setShowHelp(false)} />
-
-      <section className="paper-panel atlas-ring relative overflow-hidden rounded-[1.5rem] border-l-4 border-l-cobalt px-5 py-4 md:px-6 md:py-5">
-        <div className="relative flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <p className="font-mono text-[9px] font-bold uppercase tracking-[0.22em] text-cobalt">Prediction workspace</p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-[-0.03em] text-ink md:text-3xl">New DeepHPI prediction</h1>
-          </div>
-          <p className="max-w-xl text-sm leading-6 text-ink/62">Add both sequence sets, choose the matching model, and submit one prediction job.</p>
+    <div className="space-y-7">
+      {/* Clean Single-Line Header + Inline Sample Links & Guide Trigger */}
+      <header className="space-y-3 border-b border-[var(--line)] pb-5">
+        <div className="flex flex-col justify-between gap-2 lg:flex-row lg:items-baseline">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--ink)] sm:text-[1.7rem] lg:whitespace-nowrap">
+            Predict Host–Pathogen Protein Interactions
+          </h1>
+          <p className="font-mono text-xs text-[var(--muted)] sm:whitespace-nowrap">
+            ≤500 host × ≤500 pathogen sequences · ≤10,000 candidate pairs/job
+          </p>
         </div>
-      </section>
 
-      <form onSubmit={onSubmit} className="mt-4 space-y-4">
-          <section className="paper-panel atlas-ring rounded-[1.5rem] p-4 md:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-cobalt">01 / Input</p>
-                <h2 className="mt-1 text-2xl font-semibold tracking-[-0.02em] text-ink">Host and pathogen sequences</h2>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={loadDemo} className="rounded-full bg-panel px-4 py-2 text-xs font-bold text-white transition hover:bg-cobalt">
-                  Load {activeModel?.tag} demo
-                </button>
-                <button type="button" onClick={() => setShowHelp(true)} className="rounded-full border border-ink/14 bg-white px-4 py-2 text-xs font-bold text-ink transition hover:border-cobalt/35" aria-label="Open submission guide and limits">
-                  ⓘ Guide & limits
-                </button>
-              </div>
-            </div>
-
-            <div className="mt-4 grid gap-4 xl:grid-cols-2">
-              <div className="rounded-[1.1rem] border border-ink/12 border-t-[3px] border-t-cobalt bg-white p-3 md:p-4">
-                <div className="flex items-center justify-between gap-3">
-                  <h3 className="text-lg font-semibold text-ink">Host FASTA</h3>
-                  <span className="font-mono text-[11px] font-bold text-cobalt">{hostCount} sequence{hostCount === 1 ? "" : "s"}</span>
-                </div>
-                <div className="mt-2">
-                  <SequencePanel value={hostInput} onChange={(value) => { setHostInput(value); setLoadedDemoModel(null); }} onFileLoad={changeHostInput} onAccessionLoad={changeHostInput} placeholder=">host_protein_1" compact tone="host" />
-                </div>
-              </div>
-
-              <div className="rounded-[1.1rem] border border-ink/12 border-t-[3px] border-t-[#d46a57] bg-white p-3 md:p-4">
-                <div className="flex items-center justify-between gap-3">
-                  <h3 className="text-lg font-semibold text-ink">Pathogen FASTA</h3>
-                  <span className="font-mono text-[11px] font-bold text-[#c85a45]">{pathogenCount} sequence{pathogenCount === 1 ? "" : "s"}</span>
-                </div>
-                <div className="mt-2">
-                  <SequencePanel value={pathogenInput} onChange={(value) => { setPathogenInput(value); setLoadedDemoModel(null); }} onFileLoad={changePathogenInput} onAccessionLoad={changePathogenInput} placeholder=">pathogen_protein_1" compact tone="pathogen" />
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <div className="grid items-stretch gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(350px,0.65fr)]">
-          <section className="paper-panel atlas-ring flex h-full flex-col rounded-[1.5rem] p-4 md:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <span className="inline-flex rounded-full border border-cobalt/20 bg-[#eef5fb] px-3 py-1 text-xs font-bold uppercase tracking-[0.12em] text-cobalt">Optional</span>
-                <h2 className="mt-2 text-xl font-semibold text-ink">Pairwise restriction</h2>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-[11px] text-ink/65">{pairwiseCount} pairs</span>
-                <label className="cursor-pointer rounded-full border border-ink/14 bg-white px-4 py-2 text-xs font-bold text-ink transition hover:border-cobalt/35">
-                  Upload list
-                  <input type="file" accept=".tsv,.txt,.tab" className="hidden" onChange={(event) => readLocalFile(event.target.files?.[0], setPairwiseInput)} />
-                </label>
-              </div>
-            </div>
-            <p className="mt-2 text-sm leading-6 text-ink/65">Leave blank to screen all submitted combinations, or provide tab-separated host and pathogen identifiers.</p>
-            <textarea value={pairwiseInput} onChange={(event) => setPairwiseInput(event.target.value)} className="mt-3 min-h-[150px] w-full flex-1 rounded-[0.9rem] border border-ink/14 bg-white px-4 py-3 font-mono text-sm leading-6 text-ink outline-none transition focus:border-cobalt" placeholder={"host_protein_1\tpathogen_protein_1"} />
-
-            <fieldset className="mt-4 border-t border-ink/12 pt-4">
-              <legend className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-ink/58">Model family</legend>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                {modelOptions.map((option) => (
-                  <label
-                    key={option.id}
-                    className={`flex cursor-pointer items-center gap-2.5 rounded-[0.85rem] border px-3 py-3 text-left text-sm font-semibold transition ${
-                      model === option.id
-                        ? "border-cobalt bg-[#eef5fb] text-cobalt shadow-[inset_0_0_0_1px_rgba(34,95,153,0.08)]"
-                        : "border-ink/14 bg-white text-ink hover:border-cobalt/30"
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="font-semibold text-[var(--body)]">Load sample sequences:</span>
+            {modelOptions.map((opt, idx) => {
+              const isLoaded = loadedDemoModel === opt.id;
+              return (
+                <span key={opt.id} className="inline-flex items-center gap-3">
+                  {idx > 0 ? <span className="text-[var(--line-strong)]">·</span> : null}
+                  <button
+                    type="button"
+                    onClick={() => loadDemoFor(opt.id)}
+                    className={`font-medium underline underline-offset-2 transition ${
+                      isLoaded
+                        ? "font-bold text-[var(--brand)]"
+                        : "text-[var(--body)] hover:text-[var(--brand)]"
                     }`}
                   >
-                    <input type="radio" name="model-family" value={option.id} checked={model === option.id} onChange={() => changeModel(option.id)} className="h-4 w-4 shrink-0 accent-[#225f99]" />
-                    <span>{option.label}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          </section>
-
-        <aside className="min-w-0">
-          <section className="paper-panel atlas-ring flex h-full flex-col rounded-[1.5rem] p-4 md:p-5">
-            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-cobalt">02 / Configuration</p>
-            <h2 className="mt-1 text-xl font-semibold text-ink">Prediction settings</h2>
-
-            <div className="mt-4">
-              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink/55">Prediction mode</p>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                {featureOptions.map((option) => <FeatureCard key={option.id} option={option} active={feature === option.id} onClick={() => setFeature(option.id)} />)}
-              </div>
-            </div>
-
-            <div className="mt-4 grid grid-cols-2 gap-3 border-t border-ink/12 pt-4">
-              <InputTypeSelector label="Host type" name="host-input-type" value={hostInputType} onChange={setHostInputType} />
-              <InputTypeSelector label="Pathogen type" name="pathogen-input-type" value={pathogenInputType} onChange={setPathogenInputType} />
-            </div>
-            <div className="mt-auto border-t border-ink/12 pt-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-cobalt">03 / Run</p>
-                <h2 className="mt-1 text-xl font-semibold text-ink">Review & submit</h2>
-              </div>
-              <span className="rounded-full border border-ink/12 bg-white px-3 py-1.5 font-mono text-[10px] text-ink/68">{activeModel?.tag} · {activeFeature?.label}</span>
-            </div>
-            <p className="mt-3 text-sm text-ink/68">{hostCount} host × {pathogenCount} pathogen{pairwiseCount ? ` · ${pairwiseCount} selected pairs` : ""}</p>
-            {error ? <div className="mt-3 rounded-[0.9rem] border border-[#c85a45]/25 bg-[#fff0ec] px-4 py-3 text-sm text-[#8e3f31]" role="alert">{error}</div> : null}
-            <div className="mt-4">
-              <TurnstileWidget siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ""} onToken={setTurnstileToken} resetKey={turnstileResetKey} />
-              <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2">
-                <button type="button" onClick={clearForm} className="rounded-full border border-ink/16 bg-white px-5 py-3.5 text-sm font-bold text-ink transition hover:border-ink/35">Clear</button>
-                <button type="submit" disabled={submitting} className="w-full rounded-full bg-panel px-5 py-3.5 text-sm font-bold text-white transition hover:bg-cobalt disabled:cursor-not-allowed disabled:opacity-60">
-                  {submitting ? "Submitting prediction..." : "Run prediction"}
-                </button>
-              </div>
-            </div>
-            <p className="mt-3 text-xs leading-5 text-ink/55">A private results link is created when the job is accepted.</p>
-            </div>
-          </section>
-        </aside>
+                    {opt.label} ({opt.tag})
+                  </button>
+                </span>
+              );
+            })}
           </div>
+
+          <button
+            type="button"
+            onClick={openGuideModal}
+            className="inline-flex items-center gap-1 font-medium text-[var(--body)] underline underline-offset-2 hover:text-[var(--ink)]"
+          >
+            <span aria-hidden="true">ⓘ</span>
+            <span>Model &amp; parameter guide</span>
+          </button>
+        </div>
+
+        {loadedDemoModel && demoByModel[loadedDemoModel] ? (
+          <p className="text-xs text-[var(--muted)]">
+            <strong className="font-semibold text-[var(--ink)]">
+              Sample loaded ({loadedDemoModel}):
+            </strong>{" "}
+            {demoByModel[loadedDemoModel].summary}
+          </p>
+        ) : null}
+      </header>
+
+      {error ? (
+        <div
+          ref={errorRef}
+          tabIndex={-1}
+          role="alert"
+          className="border-l-4 border-[var(--danger)] bg-[var(--danger-soft)] px-4 py-3 text-sm font-medium text-[var(--danger)] outline-none"
+        >
+          {error}
+        </div>
+      ) : null}
+
+      <form method="post" onSubmit={onSubmit} noValidate className="space-y-7">
+        {/* Clean Inline Parameter Selection Strip (No Squared Radio Cards!) */}
+        <div className="grid gap-6 border-b border-[var(--line)] pb-6 lg:grid-cols-[1.35fr_0.95fr]">
+          <fieldset className="space-y-2">
+            <legend className="text-xs font-bold text-[var(--ink)]">
+              Biological Kingdom Model
+            </legend>
+            <div className="flex flex-wrap gap-x-5 gap-y-2 pt-0.5 text-sm">
+              {modelOptions.map((opt) => {
+                const selected = model === opt.id;
+                return (
+                  <label key={opt.id} className="inline-flex cursor-pointer items-center gap-2">
+                    <input
+                      type="radio"
+                      name="model-family"
+                      value={opt.id}
+                      checked={selected}
+                      onChange={() => changeModel(opt.id)}
+                      className="h-4 w-4"
+                    />
+                    <span className={selected ? "font-semibold text-[var(--ink)]" : "text-[var(--body)]"}>
+                      {opt.label}{" "}
+                      <span className="font-mono text-xs text-[var(--muted)]">({opt.tag})</span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            <p className="text-xs text-[var(--muted)]">
+              {activeModel.note} Vector:{" "}
+              <span className="font-mono text-[var(--body)]">
+                {feature === "best" ? activeModel.sensitiveDim : activeModel.fastDim}
+              </span>
+            </p>
+          </fieldset>
+
+          <fieldset className="space-y-2 lg:border-l lg:border-[var(--line)] lg:pl-6">
+            <legend className="text-xs font-bold text-[var(--ink)]">
+              Feature Extraction Profile
+            </legend>
+            <div className="flex flex-wrap gap-x-6 gap-y-2 pt-0.5 text-sm">
+              {featureOptions.map((opt) => {
+                const selected = feature === opt.id;
+                return (
+                  <label key={opt.id} className="inline-flex cursor-pointer items-center gap-2">
+                    <input
+                      type="radio"
+                      name="prediction-mode"
+                      value={opt.id}
+                      checked={selected}
+                      onChange={() => setFeature(opt.id)}
+                      className="h-4 w-4"
+                    />
+                    <span className={selected ? "font-semibold text-[var(--ink)]" : "text-[var(--body)]"}>
+                      {opt.label}
+                      {opt.id === "best" ? (
+                        <span className="ml-1.5 text-xs font-normal text-[var(--muted)]">
+                          (recommended)
+                        </span>
+                      ) : null}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            <p className="text-xs text-[var(--muted)]">{activeFeature.note}</p>
+          </fieldset>
+        </div>
+
+        {/* Clean Two-Column Sequence Editors */}
+        <div className="grid gap-8 lg:grid-cols-2">
+          <SequencePane
+            pole="host"
+            title="Host FASTA Sequences"
+            inputId="deephpi-host-fasta"
+            accessionId="deephpi-host-acc"
+            seqType={hostInputType}
+            onSeqTypeChange={setHostInputType}
+            value={hostInput}
+            onChange={(val) => {
+              setHostInput(val);
+              setLoadedDemoModel(null);
+              if (error) setError("");
+            }}
+            onFileOrFetchLoad={(val) => {
+              setHostInput(val);
+              setHostInputType("protein");
+              setLoadedDemoModel(null);
+              if (error) setError("");
+            }}
+            stats={hostStats}
+          />
+
+          <SequencePane
+            pole="pathogen"
+            title="Pathogen FASTA Sequences"
+            inputId="deephpi-pathogen-fasta"
+            accessionId="deephpi-pathogen-acc"
+            seqType={pathogenInputType}
+            onSeqTypeChange={setPathogenInputType}
+            value={pathogenInput}
+            onChange={(val) => {
+              setPathogenInput(val);
+              setLoadedDemoModel(null);
+              if (error) setError("");
+            }}
+            onFileOrFetchLoad={(val) => {
+              setPathogenInput(val);
+              setPathogenInputType("protein");
+              setLoadedDemoModel(null);
+              if (error) setError("");
+            }}
+            stats={pathogenStats}
+          />
+        </div>
+
+        {/* Collapsible Optional Pairwise Restriction */}
+        <details
+          open={pairwiseCount > 0 || undefined}
+          className="border-t border-[var(--line)] pt-4"
+        >
+          <summary className="cursor-pointer text-xs font-semibold text-[var(--body)] hover:text-[var(--ink)]">
+            Optional: Restrict evaluation to specific Host–Pathogen pairs (tab-separated TSV)
+            {pairwiseCount > 0 ? (
+              <span className="ml-2 font-mono text-[var(--host)]">
+                ({pairwiseCount.toLocaleString()} pairs specified)
+              </span>
+            ) : (
+              <span className="ml-2 font-normal text-[var(--muted)]">
+                — defaults to all-vs-all Cartesian screen
+              </span>
+            )}
+          </summary>
+
+          <div className="mt-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
+              <label htmlFor="deephpi-pairwise">
+                Two tab-separated columns without header (<code className="font-mono">host_id ⇥ pathogen_id</code>):
+              </label>
+              <label className="cursor-pointer font-medium text-[var(--brand)] underline underline-offset-2">
+                <span>Upload .tsv file</span>
+                <input
+                  type="file"
+                  name="pairwiseFile"
+                  accept=".tsv,.txt,.tab"
+                  className="visually-hidden"
+                  onChange={(e) => {
+                    readLocalFile(e.target.files?.[0], setPairwiseInput);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+            </div>
+            <textarea
+              id="deephpi-pairwise"
+              name="pairwiseInput"
+              rows={3}
+              value={pairwiseInput}
+              onChange={(e) => {
+                setPairwiseInput(e.target.value);
+                if (error) setError("");
+              }}
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder={"host_protein_1\tpathogen_protein_1\nhost_protein_2\tpathogen_protein_3"}
+              className="hpi-field resize-y font-mono text-xs leading-5"
+            />
+          </div>
+        </details>
+
+        {/* Clean Single-Row Submission Bar */}
+        <div className="flex flex-col justify-between gap-4 border-t border-[var(--line)] pt-5 lg:flex-row lg:items-center">
+          <div className="space-y-1 text-xs text-[var(--muted)]">
+            <p className="font-mono text-[var(--ink)]">
+              <strong>{activeModel.tag}</strong> ({activeFeature.label}) ·{" "}
+              {hostStats.records} host × {pathogenStats.records} pathogen →{" "}
+              <span className={candidatePairs > 10000 ? "font-bold text-[var(--danger)]" : "font-semibold"}>
+                {candidatePairs.toLocaleString()} candidate pairs
+              </span>
+            </p>
+            <p>
+              Returns ranked interaction probabilities (<span className="font-mono">P ≥ 0.50</span>),
+              DIAMOND SwissProt/GO annotations, and a bipartite Cytoscape graph.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            {securityConfig.required && securityConfig.siteKey ? (
+              <TurnstileWidget
+                siteKey={securityConfig.siteKey}
+                onToken={setTurnstileToken}
+                resetKey={turnstileResetKey}
+              />
+            ) : null}
+
+            <button type="button" onClick={clearForm} className="btn-outline">
+              Reset
+            </button>
+            <button type="submit" disabled={submitting} className="btn-primary">
+              {submitting ? "Submitting…" : "Run DeepHPI Prediction"}
+            </button>
+          </div>
+        </div>
       </form>
 
-      <div className="mt-4">
-        <ManuscriptCitation compact />
-      </div>
-    </>
+      <ManuscriptCitation compact />
+
+      {/* Native Modal Dialog: Model & Parameter Guide */}
+      <dialog
+        ref={dialogRef}
+        closedby="any"
+        aria-labelledby="deephpi-guide-title"
+        onPointerDown={handleDialogPointerDown}
+        onPointerUp={handleDialogPointerUp}
+      >
+        <div className="p-6">
+          <div className="flex items-start justify-between gap-4 border-b border-[var(--line)] pb-4">
+            <div>
+              <p className="sci-kicker">Reference Guide</p>
+              <h1 id="deephpi-guide-title" className="mt-0.5 text-lg font-bold text-[var(--ink)]">
+                DeepHPI Model Abbreviations, Descriptor Vectors &amp; Input Rules
+              </h1>
+            </div>
+            <form method="dialog">
+              <button type="submit" autoFocus className="btn-outline !min-h-0 !px-3 !py-1 !text-xs">
+                Close
+              </button>
+            </form>
+          </div>
+
+          <div className="mt-5 space-y-6 text-xs leading-relaxed text-[var(--body)]">
+            <div className="hpi-table-region">
+              <table className="hpi-table text-left">
+                <thead>
+                  <tr className="text-[11px] font-semibold text-[var(--ink)]">
+                    <th className="p-2.5">Code</th>
+                    <th className="p-2.5">Biological System</th>
+                    <th className="p-2.5">Sensitive Vector</th>
+                    <th className="p-2.5">Faster Vector</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--line)]">
+                  {modelOptions.map((m) => (
+                    <tr key={m.id}>
+                      <th scope="row" className="p-2.5 font-mono font-bold text-[var(--host)]">
+                        {m.tag}
+                      </th>
+                      <td className="p-2.5 font-medium text-[var(--ink)]">{m.label}</td>
+                      <td className="p-2.5 font-mono">{m.sensitiveDim}</td>
+                      <td className="p-2.5 font-mono text-[var(--muted)]">{m.fastDim}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="grid gap-6 border-b border-[var(--line)] pb-5 sm:grid-cols-2">
+              <div>
+                <h2 className="font-bold text-[var(--ink)]">All-vs-All vs. Pairwise TSV Screening</h2>
+                <p className="mt-1 text-[var(--muted)]">
+                  Leaving the optional pairwise section empty evaluates every{" "}
+                  <code className="font-mono">Host × Pathogen</code> combination (up to 10,000 pairs).
+                  To evaluate specific candidate pairs only, supply two tab-separated columns without a
+                  header row (<code className="font-mono">host_id ⇥ pathogen_id</code>).
+                </p>
+              </div>
+              <div>
+                <h2 className="font-bold text-[var(--ink)]">Minimum Length &amp; Nucleotide ORFs</h2>
+                <p className="mt-1 text-[var(--muted)]">
+                  Protein records require at least <strong>30 standard amino acids</strong> for lag-28
+                  autocorrelation descriptors (<code className="font-mono">PAAC</code>,{" "}
+                  <code className="font-mono">APAAC</code>, <code className="font-mono">Moreau–Broto</code>).
+                  Nucleotide FASTA records are translated automatically via{" "}
+                  <code className="font-mono">TransDecoder.LongOrfs</code>.
+                </p>
+              </div>
+            </div>
+
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3">
+              {serviceLimits.map((lim) => (
+                <div key={lim.label}>
+                  <dt className="text-[var(--muted)]">{lim.label}</dt>
+                  <dd className="font-mono font-semibold text-[var(--ink)]">
+                    {lim.value} <span className="font-sans font-normal text-[var(--muted)]">({lim.note})</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
+      </dialog>
+    </div>
   );
 }

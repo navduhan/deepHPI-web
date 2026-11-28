@@ -62,36 +62,56 @@ export async function readJsonBody<T>(req: NextRequest): Promise<T> {
 }
 
 export type FastaType = "protein" | "nucleotide";
+const MIN_CANONICAL_AMINO_ACIDS = 30;
+const CANONICAL_AA_RE = /[ARNDCQEGHILKMFPSTWYV]/g;
+
 export function validateFasta(text: string, label: string, expectedType: FastaType) {
   if (!text.trim()) throw new RequestSecurityError(`${label} FASTA input is required.`, 400);
   const alphabet = expectedType === "protein" ? /^[ACDEFGHIKLMNPQRSTVWYBXZJUO*-]+$/ : /^[ACGTUNRYKMSWBDHV-]+$/;
   let count = 0;
+  let currentId = "";
   let currentLength = -1;
+  let currentCanonical = 0;
   let residues = 0;
   const ids = new Set<string>();
+  const assertMinAminoAcids = () => {
+    if (expectedType === "protein" && currentLength > 0 && currentCanonical < MIN_CANONICAL_AMINO_ACIDS) {
+      throw new RequestSecurityError(
+        `${label} sequence '${currentId}' has ${currentCanonical} standard amino acids; DeepHPI sequence descriptors require at least ${MIN_CANONICAL_AMINO_ACIDS}.`,
+        400,
+      );
+    }
+  };
   for (const rawLine of text.trim().split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line) continue;
     if (line.startsWith(">")) {
       if (currentLength === 0) throw new RequestSecurityError(`${label} FASTA contains an empty sequence.`, 400);
+      assertMinAminoAcids();
       const id = line.slice(1).trim().split(/\s+/)[0];
       if (!id || !/^[A-Za-z0-9_.:|+-]+$/.test(id)) throw new RequestSecurityError(`${label} FASTA contains an invalid sequence identifier.`, 400);
       if (ids.has(id)) throw new RequestSecurityError(`${label} FASTA contains a duplicate identifier: ${id}.`, 400);
       ids.add(id);
       count += 1;
       if (count > REQUEST_LIMITS.sequencesPerSide) throw new RequestSecurityError(`${label} FASTA exceeds ${REQUEST_LIMITS.sequencesPerSide} sequences.`, 400);
+      currentId = id;
       currentLength = 0;
+      currentCanonical = 0;
       continue;
     }
     if (currentLength < 0) throw new RequestSecurityError(`${label} FASTA must begin with a header.`, 400);
     const normalized = line.replace(/\s+/g, "").toUpperCase();
     if (!alphabet.test(normalized)) throw new RequestSecurityError(`${label} FASTA contains characters outside the selected ${expectedType} alphabet.`, 400);
     currentLength += normalized.length;
+    if (expectedType === "protein") {
+      currentCanonical += normalized.match(CANONICAL_AA_RE)?.length || 0;
+    }
     residues += normalized.length;
     if (currentLength > REQUEST_LIMITS.sequenceLength) throw new RequestSecurityError(`${label} contains a sequence longer than ${REQUEST_LIMITS.sequenceLength} residues.`, 400);
     if (residues > REQUEST_LIMITS.totalResidues) throw new RequestSecurityError(`${label} FASTA exceeds the total residue limit.`, 400);
   }
   if (currentLength <= 0) throw new RequestSecurityError(`${label} FASTA ends with an empty record.`, 400);
+  assertMinAminoAcids();
   return { count, residues, ids };
 }
 

@@ -144,7 +144,7 @@ check_health() {
     bind_address="$(current_value PUBLIC_BIND_ADDRESS)"; bind_address="${bind_address:-127.0.0.1}"
     base_path="$(current_value NEXT_PUBLIC_BASE_PATH)"; base_path="${base_path:-/deepHPI}"
     health_host="${bind_address}"; [[ "${health_host}" == 0.0.0.0 || "${health_host}" == :: ]] && health_host=127.0.0.1
-    health_url="http://${health_host}:3220${base_path}"
+    health_url="http://${health_host}:3225${base_path}"
     printf 'Waiting for %s ...\n' "${health_url}"
     for attempt in {1..30}; do
         if curl --fail --silent --show-error --max-time 5 "${health_url}" >/dev/null 2>&1; then printf 'deepHPI is ready at %s\n' "${health_url}"; return 0; fi
@@ -172,7 +172,15 @@ run_existing_deployment() {
         start) printf 'Starting existing deepHPI containers without pulling or rebuilding...\n'; "${ENGINE}" compose --env-file deploy/docker.env "${COMPOSE_FILES[@]}" up -d --no-build ;;
         update)
             [[ -d "${SCRIPT_DIR}/.git" ]] || { printf 'Update mode requires a Git checkout.\n' >&2; exit 1; }
+            local before_pull after_pull
+            before_pull="$(git -C "${SCRIPT_DIR}" rev-parse HEAD)"
             printf 'Updating the repository with a fast-forward-only pull...\n'; git -C "${SCRIPT_DIR}" pull --ff-only
+            after_pull="$(git -C "${SCRIPT_DIR}" rev-parse HEAD)"
+            if [[ "${before_pull}" != "${after_pull}" && "${DEEPHPI_START_REEXEC:-0}" != 1 ]]; then
+                export DEEPHPI_START_REEXEC=1
+                exec "${SCRIPT_DIR}/start.sh" --update
+            fi
+            "${ENGINE}" compose --env-file deploy/docker.env "${COMPOSE_FILES[@]}" config >/dev/null
             if [[ "${ENGINE}" == podman ]]; then build_podman_app; "${ENGINE}" compose --env-file deploy/docker.env "${COMPOSE_FILES[@]}" up -d --no-build --force-recreate --remove-orphans
             else "${ENGINE}" compose --env-file deploy/docker.env "${COMPOSE_FILES[@]}" up -d --build --remove-orphans; fi ;;
         rebuild)
@@ -245,7 +253,7 @@ key_mode="$(stat -c '%a' "${BIOCLUSTER_KEY_FILE}" 2>/dev/null || stat -f '%Lp' "
 [[ "${NEXT_PUBLIC_BASE_PATH}" == /* && "${NEXT_PUBLIC_BASE_PATH}" != */ ]] || { printf 'The public base path must begin with / and must not end with /.\n' >&2; exit 1; }
 [[ ${#JOB_OWNER_HMAC_SECRET} -ge 64 ]] || { printf 'JOB_OWNER_HMAC_SECRET must contain at least 64 characters.\n' >&2; exit 1; }
 
-mkdir -p "${SCRIPT_DIR}/public/download" "${DEPLOY_DIR}/data/jobs"
+mkdir -p "${DEPLOY_DIR}/data/jobs"
 TEMP_ENV_FILE="$(mktemp "${DEPLOY_DIR}/.docker.env.XXXXXX")"; trap 'rm -f "${TEMP_ENV_FILE:-}"' EXIT; chmod 0600 "${TEMP_ENV_FILE}"
 for key in BIOCLUSTER_HOST BIOCLUSTER_PORT BIOCLUSTER_USER BIOCLUSTER_HOST_KEY_SHA256 BIOCLUSTER_KEY_FILE BIOCLUSTER_REMOTE_SCRIPT BIOCLUSTER_REMOTE_TMP_DIR TURNSTILE_SITE_KEY TURNSTILE_SECRET_KEY JOB_OWNER_HMAC_SECRET DOCKER_UID DOCKER_GID PUBLIC_BIND_ADDRESS TRUSTED_PROXY_CIDR NEXT_PUBLIC_BASE_PATH PREDICTION_JOB_RETENTION_MS PREDICTION_MAX_ACTIVE_JOBS PREDICTION_MAX_ACTIVE_JOBS_PER_CLIENT SSH_KEEPALIVE_INTERVAL_MS SSH_KEEPALIVE_COUNT_MAX MAX_REQUEST_BODY_BYTES PREDICTION_MAX_SEQUENCES_PER_SIDE PREDICTION_MAX_RESIDUES PREDICTION_MAX_SEQUENCE_LENGTH PREDICTION_MAX_CANDIDATE_PAIRS MAX_ACCESSION_COUNT MAX_ACCESSION_LENGTH; do write_setting "${key}" "${!key}"; done
 write_setting TURNSTILE_REQUIRED true

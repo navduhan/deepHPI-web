@@ -1,7 +1,7 @@
 # deepHPI VM deployment
 
-This deployment runs the Next.js application behind an unprivileged Nginx gateway on VM loopback
-port 3220. Inputs are transferred over pinned-key SSH/SFTP to the configured cluster and submitted
+This deployment runs the Next.js application behind an unprivileged Nginx gateway on VM port
+3225 (`PUBLIC_BIND_ADDRESS:3225`). Inputs are transferred over pinned-key SSH/SFTP to the configured cluster and submitted
 as asynchronous SLURM jobs. The standalone Python worker writes result artifacts that are retrieved
 only after SLURM reports successful completion.
 
@@ -63,9 +63,16 @@ docker compose --env-file deploy/docker.env \
   up -d --build
 ```
 
-The gateway binds to `127.0.0.1:3220` by default. If the HTTPS reverse proxy is on another host,
-bind only to the VM private interface, set `TRUSTED_PROXY_CIDR` to the proxy's exact source address,
-and restrict port 3220 to that source at the firewall. Never expose the application container.
+The gateway binds to `127.0.0.1:3225` by default. If the HTTPS reverse proxy is on another host,
+bind only to the VM private interface (e.g. `PUBLIC_BIND_ADDRESS=192.0.2.10`), set `TRUSTED_PROXY_CIDR` to the proxy's exact source address,
+and restrict port 3225 to that source at the firewall. Never expose the application container.
+
+Apache reverse-proxy configuration on the TLS frontend:
+
+```apache
+ProxyPass        /deepHPI http://<VM_PRIVATE_IP>:3225/deepHPI
+ProxyPassReverse /deepHPI http://<VM_PRIVATE_IP>:3225/deepHPI
+```
 
 Check the deployment:
 
@@ -76,7 +83,7 @@ docker compose --env-file deploy/docker.env \
 docker compose --env-file deploy/docker.env \
   -f deploy/compose.yaml \
   -f deploy/compose.ssh-key.yaml logs -f app gateway
-curl --fail http://127.0.0.1:3220/deepHPI
+curl --fail http://127.0.0.1:3225/deepHPI
 ```
 
 ## Sequence and workload limits
