@@ -47,6 +47,8 @@ function SequencePane({
   value,
   onChange,
   onFileOrFetchLoad,
+  onLoadSample,
+  activeModelTag,
   stats,
 }) {
   const [database, setDatabase] = useState("uniprot");
@@ -108,19 +110,29 @@ function SequencePane({
           </fieldset>
         </div>
 
-        <label className="cursor-pointer text-xs font-medium text-[var(--brand)] underline underline-offset-2 hover:text-[var(--brand-dark)]">
-          <span>Upload FASTA file</span>
-          <input
-            type="file"
-            name={`${pole}File`}
-            accept=".fa,.faa,.fasta,.fna,.txt"
-            className="visually-hidden"
-            onChange={(e) => {
-              readLocalFile(e.target.files?.[0], onChange);
-              e.target.value = "";
-            }}
-          />
-        </label>
+        <div className="flex items-center gap-3 text-xs">
+          <button
+            type="button"
+            onClick={onLoadSample}
+            className="font-semibold text-[var(--brand)] underline underline-offset-2 hover:text-[var(--brand-dark)]"
+          >
+            Load {activeModelTag} sample
+          </button>
+          <span className="text-[var(--line-strong)]" aria-hidden="true">|</span>
+          <label className="cursor-pointer font-medium text-[var(--body)] underline underline-offset-2 hover:text-[var(--ink)]">
+            <span>Upload FASTA</span>
+            <input
+              type="file"
+              name={`${pole}File`}
+              accept=".fa,.faa,.fasta,.fna,.txt"
+              className="visually-hidden"
+              onChange={(e) => {
+                readLocalFile(e.target.files?.[0], onChange);
+                e.target.value = "";
+              }}
+            />
+          </label>
+        </div>
       </div>
 
       {/* FASTA Textarea */}
@@ -427,59 +439,14 @@ export function SubmissionWorkspace({ navigate, initialModel = null }) {
 
   return (
     <div className="space-y-7">
-      {/* Clean Single-Line Header + Inline Sample Links & Guide Trigger */}
-      <header className="space-y-3 border-b border-[var(--line)] pb-5">
-        <div className="flex flex-col justify-between gap-2 lg:flex-row lg:items-baseline">
-          <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--ink)] sm:text-[1.7rem] lg:whitespace-nowrap">
-            Predict Host–Pathogen Protein Interactions
-          </h1>
-          <p className="font-mono text-xs text-[var(--muted)] sm:whitespace-nowrap">
-            ≤500 host × ≤500 pathogen sequences · ≤10,000 candidate pairs/job
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="font-semibold text-[var(--body)]">Load sample sequences:</span>
-            {modelOptions.map((opt, idx) => {
-              const isLoaded = loadedDemoModel === opt.id;
-              return (
-                <span key={opt.id} className="inline-flex items-center gap-3">
-                  {idx > 0 ? <span className="text-[var(--line-strong)]">·</span> : null}
-                  <button
-                    type="button"
-                    onClick={() => loadDemoFor(opt.id)}
-                    className={`font-medium underline underline-offset-2 transition ${
-                      isLoaded
-                        ? "font-bold text-[var(--brand)]"
-                        : "text-[var(--body)] hover:text-[var(--brand)]"
-                    }`}
-                  >
-                    {opt.label} ({opt.tag})
-                  </button>
-                </span>
-              );
-            })}
-          </div>
-
-          <button
-            type="button"
-            onClick={openGuideModal}
-            className="inline-flex items-center gap-1 font-medium text-[var(--body)] underline underline-offset-2 hover:text-[var(--ink)]"
-          >
-            <span aria-hidden="true">ⓘ</span>
-            <span>Model &amp; parameter guide</span>
-          </button>
-        </div>
-
-        {loadedDemoModel && demoByModel[loadedDemoModel] ? (
-          <p className="text-xs text-[var(--muted)]">
-            <strong className="font-semibold text-[var(--ink)]">
-              Sample loaded ({loadedDemoModel}):
-            </strong>{" "}
-            {demoByModel[loadedDemoModel].summary}
-          </p>
-        ) : null}
+      {/* Clean Single-Line Header */}
+      <header className="flex flex-col justify-between gap-2 border-b border-[var(--line)] pb-4 lg:flex-row lg:items-baseline">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--ink)] sm:text-[1.7rem] lg:whitespace-nowrap">
+          Predict Host–Pathogen Protein Interactions
+        </h1>
+        <p className="font-mono text-xs text-[var(--muted)] sm:whitespace-nowrap">
+          ≤500 host × ≤500 pathogen sequences · ≤10,000 candidate pairs/job
+        </p>
       </header>
 
       {error ? (
@@ -493,13 +460,23 @@ export function SubmissionWorkspace({ navigate, initialModel = null }) {
         </div>
       ) : null}
 
-      <form method="post" onSubmit={onSubmit} noValidate className="space-y-7">
-        {/* Clean Inline Parameter Selection Strip (No Squared Radio Cards!) */}
-        <div className="grid gap-6 border-b border-[var(--line)] pb-6 lg:grid-cols-[1.35fr_0.95fr]">
+      <form method="post" onSubmit={onSubmit} noValidate className="space-y-6">
+        {/* Clean Inline Parameter Selection Strip */}
+        <div className="grid gap-6 border-b border-[var(--line)] pb-5 lg:grid-cols-[1.35fr_0.95fr]">
           <fieldset className="space-y-2">
-            <legend className="text-xs font-bold text-[var(--ink)]">
-              Biological Kingdom Model
-            </legend>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <legend className="text-xs font-bold text-[var(--ink)]">
+                Biological Kingdom Model
+              </legend>
+              <button
+                type="button"
+                onClick={openGuideModal}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--brand)] underline underline-offset-2 hover:text-[var(--brand-dark)]"
+              >
+                <span aria-hidden="true">ⓘ</span>
+                <span>Model &amp; parameter guide</span>
+              </button>
+            </div>
             <div className="flex flex-wrap gap-x-5 gap-y-2 pt-0.5 text-sm">
               {modelOptions.map((opt) => {
                 const selected = model === opt.id;
@@ -562,6 +539,50 @@ export function SubmissionWorkspace({ navigate, initialModel = null }) {
           </fieldset>
         </div>
 
+        {/* Prominent Sample Sequence Toolbar Right Above the FASTA Editors */}
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-[var(--subtle)] px-4 py-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => loadDemoFor(model)}
+              className="btn-outline !min-h-0 !border-[var(--brand)] !bg-white !px-3 !py-1.5 !text-xs !font-semibold !text-[var(--brand)] hover:!bg-[var(--brand-soft)]"
+            >
+              Load {activeModel.label} ({activeModel.tag}) Example Sequences
+            </button>
+            <span className="hidden text-[var(--muted)] sm:inline">or switch sample:</span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {modelOptions.map((opt) => {
+                const isLoaded = loadedDemoModel === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => loadDemoFor(opt.id)}
+                    className={`rounded px-2 py-1 font-mono text-[11px] font-semibold transition ${
+                      isLoaded
+                        ? "bg-[var(--brand)] text-white"
+                        : "bg-white text-[var(--body)] ring-1 ring-[var(--line-strong)] hover:ring-[var(--brand)]"
+                    }`}
+                  >
+                    {opt.tag}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {loadedDemoModel && demoByModel[loadedDemoModel] ? (
+            <span className="text-[var(--body)]">
+              <strong className="font-semibold text-[var(--ink)]">Loaded:</strong>{" "}
+              {demoByModel[loadedDemoModel].summary}
+            </span>
+          ) : (
+            <span className="text-[var(--muted)]">
+              Loads verified full-length SwissProt host &amp; pathogen sequences
+            </span>
+          )}
+        </div>
+
         {/* Clean Two-Column Sequence Editors */}
         <div className="grid gap-8 lg:grid-cols-2">
           <SequencePane
@@ -583,6 +604,8 @@ export function SubmissionWorkspace({ navigate, initialModel = null }) {
               setLoadedDemoModel(null);
               if (error) setError("");
             }}
+            onLoadSample={() => loadDemoFor(model)}
+            activeModelTag={activeModel.tag}
             stats={hostStats}
           />
 
@@ -605,6 +628,8 @@ export function SubmissionWorkspace({ navigate, initialModel = null }) {
               setLoadedDemoModel(null);
               if (error) setError("");
             }}
+            onLoadSample={() => loadDemoFor(model)}
+            activeModelTag={activeModel.tag}
             stats={pathogenStats}
           />
         </div>

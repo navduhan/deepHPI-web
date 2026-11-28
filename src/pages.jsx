@@ -993,24 +993,27 @@ export function ResultsPage({ jobId, navigate }) {
 
       {job ? (
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--line)] pb-5 text-xs">
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <JobStatusText status={job.status} />
+            {" "}
             <span className="text-sm text-[var(--body)]">{job.message}</span>
             {job.stage && job.status !== "completed" ? (
-              <span className="font-mono text-[var(--muted)]">({job.stage})</span>
+              <span className="font-mono text-[var(--muted)]"> ({job.stage})</span>
             ) : null}
           </div>
 
           {job.summary ? (
-            <div className="flex flex-wrap gap-5 font-mono text-[var(--muted)]">
+            <div className="flex flex-wrap items-center gap-3 font-mono text-[var(--muted)]">
               <span>
                 Positive pairs:{" "}
                 <strong className="text-[var(--ink)]">{job.summary.interactionCount ?? rows.length}</strong>
               </span>
+              <span className="text-[var(--line-strong)]" aria-hidden="true">·</span>
               <span>
                 Interacting hosts:{" "}
                 <strong className="text-[var(--host)]">{job.summary.hostProteinCount ?? 0}</strong>
               </span>
+              <span className="text-[var(--line-strong)]" aria-hidden="true">·</span>
               <span>
                 Interacting pathogens:{" "}
                 <strong className="text-[var(--pathogen)]">{job.summary.pathogenProteinCount ?? 0}</strong>
