@@ -25,7 +25,12 @@ function matchRoute(pathname, search = "") {
   const query = new URLSearchParams(search);
 
   if (path === "/") return { page: "home", params: {} };
-  if (path === "/submit") return { page: "submit", params: { model: query.get("model") } };
+  if (path === "/submit") {
+    return {
+      page: "submit",
+      params: { model: query.get("model"), demo: query.get("demo") === "1" },
+    };
+  }
   if (path === "/about") return { page: "about", params: {} };
   if (path === "/datasets") return { page: "datasets", params: {} };
   if (path === "/help") return { page: "help", params: {} };
@@ -96,7 +101,13 @@ export default function App() {
   if (route.page === "home") {
     page = <HomePage navigate={navigate} />;
   } else if (route.page === "submit") {
-    page = <SubmitPage navigate={navigate} initialModel={route.params.model} />;
+    page = (
+      <SubmitPage
+        navigate={navigate}
+        initialModel={route.params.model}
+        initialDemo={route.params.demo}
+      />
+    );
   } else if (route.page === "about") {
     page = <AboutPage navigate={navigate} />;
   } else if (route.page === "datasets") {

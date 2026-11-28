@@ -36,8 +36,8 @@ export default function GlobalError({
           margin: 0,
           padding: "4rem 1.5rem",
           fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
-          background: "#faf8f4",
-          color: "#161b26",
+          background: "#fafaf9",
+          color: "#141418",
         }}
       >
         <div
@@ -45,19 +45,19 @@ export default function GlobalError({
             maxWidth: "36rem",
             margin: "0 auto",
             background: "#ffffff",
-            border: "1px solid #e4e4e7",
-            borderTop: "3px solid #8b1e3f",
+            border: "1px solid #b4b4c0",
+            borderRadius: "1rem",
             padding: "2rem",
           }}
         >
-          <h1 style={{ fontSize: "1.35rem", margin: "0 0 0.75rem", color: "#18181b" }}>
+          <h1 style={{ fontSize: "1.4rem", margin: "0 0 0.75rem", color: "#141418" }}>
             deepHPI was updated — please reload
           </h1>
-          <p style={{ fontSize: "0.9rem", lineHeight: 1.55, color: "#71717a", margin: "0 0 1.25rem" }}>
+          <p style={{ fontSize: "0.95rem", lineHeight: 1.6, color: "#1c1c22", margin: "0 0 1.25rem" }}>
             This browser tab cached an earlier page version prior to the latest deployment.
             Reloading loads the updated build cleanly.
           </p>
-          <div style={{ display: "flex", gap: "0.6rem" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.65rem" }}>
             <button
               type="button"
               onClick={() => window.location.reload()}
@@ -65,8 +65,10 @@ export default function GlobalError({
                 background: "#8b1e3f",
                 color: "#ffffff",
                 border: "1px solid #6d1530",
-                padding: "0.55rem 1rem",
-                fontWeight: 700,
+                borderRadius: "0.625rem",
+                padding: "0.6rem 1.2rem",
+                fontSize: "0.95rem",
+                fontWeight: 600,
                 cursor: "pointer",
               }}
             >
@@ -77,10 +79,12 @@ export default function GlobalError({
               onClick={() => reset()}
               style={{
                 background: "#ffffff",
-                color: "#161b26",
-                border: "1px solid #b8af9e",
-                padding: "0.55rem 1rem",
-                fontWeight: 700,
+                color: "#141418",
+                border: "1px solid #b4b4c0",
+                borderRadius: "0.625rem",
+                padding: "0.6rem 1.2rem",
+                fontSize: "0.95rem",
+                fontWeight: 600,
                 cursor: "pointer",
               }}
             >

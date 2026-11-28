@@ -175,7 +175,7 @@ export function AppShell({ currentPath, navigate, children }) {
           ref={innerRef}
           className="header-inner mx-auto flex h-16 max-w-[1320px] items-center justify-between gap-5 px-4 sm:px-6"
         >
-          {/* Left: Official deepHPI Network Mark + Wordmark + Divider Tagline */}
+          {/* Left: Official deepHPI Network Mark + Wordmark + Subtitle */}
           <div className="flex items-center gap-3">
             <RouteLink href="/" navigate={navigate} className="flex items-center gap-2.5">
               <DeepHpiLogoMark className="h-8 w-auto shrink-0" />
@@ -184,28 +184,26 @@ export function AppShell({ currentPath, navigate, children }) {
               </span>
             </RouteLink>
             <span
-              className="hidden h-7 w-[1.5px] bg-[#1e4e79]/40 xl:inline-block"
+              className="hidden h-6 w-[1.5px] bg-[var(--line-strong)] xl:inline-block"
               aria-hidden="true"
             />
-            <span className="hidden text-[11.5px] leading-[1.28] text-[#1e4e79] xl:inline-block">
-              Deep learning framework to predict
-              <br />
-              Host–Pathogen interactions
+            <span className="hidden text-sm font-medium text-[var(--muted)] xl:inline-block">
+              Host–Pathogen PPI Prediction
             </span>
           </div>
 
-          {/* Center/Right: Single Semantic Navigation Tree + KAABiL Lab Logo */}
+          {/* Right: Streamlined Rounded Pill Navigation + KAABiL Lab Logo */}
           <div className="flex items-center gap-4">
             <nav className="site-nav flex items-center" aria-label="Primary">
               <button
-                className="menu-button btn-outline !min-h-0 !px-3 !py-1.5 !text-xs"
+                className="menu-button btn-outline !min-h-0 !px-3.5 !py-2 !text-sm"
                 type="button"
                 popoverTarget="hpi-site-menu"
                 popoverTargetAction="toggle"
                 aria-controls="hpi-site-menu"
                 onClick={handleMenuButtonClick}
               >
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                   <path d="M2 4h12M2 8h12M2 12h12" />
                 </svg>
                 <span>Menu</span>
@@ -256,7 +254,7 @@ export function AppShell({ currentPath, navigate, children }) {
 
       <footer className="mt-14 border-t border-[var(--line)] bg-[var(--subtle)]">
         <div className="mx-auto flex max-w-[1280px] flex-col justify-between gap-4 px-4 py-7 sm:px-6 lg:flex-row lg:items-center">
-          <div className="space-y-1 text-xs text-[var(--muted)]">
+          <div className="space-y-1 text-sm text-[var(--body)]">
             <p className="font-semibold text-[var(--ink)]">
               deepHPI — Kaundal Artificial Intelligence &amp; Advanced Bioinformatics Lab (KAABiL), Utah State University
             </p>
@@ -266,7 +264,7 @@ export function AppShell({ currentPath, navigate, children }) {
                 href={manuscriptCitation.doiUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="font-medium text-[var(--brand)] underline underline-offset-2"
+                className="font-semibold text-[var(--brand)] underline underline-offset-2"
               >
                 Briefings in Bioinformatics (2022; 23(3):bbac125)
               </a>

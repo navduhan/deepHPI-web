@@ -3,7 +3,7 @@ import cytoscape from "cytoscape";
 
 const HOST_COLOR = "#1d6fa5";
 const PATHOGEN_COLOR = "#8b1e3f";
-const EDGE_HIGHLIGHT = "#18181b";
+const EDGE_HIGHLIGHT = "#141418";
 
 function buildVisibleNetwork(nodes, edges) {
   const hostNodes = nodes.filter((node) => node.type === "host").sort((a, b) => b.degree - a.degree);
@@ -115,10 +115,10 @@ export function NetworkGraph({ nodes, edges, interactions = [] }) {
           style: {
             label: "data(label)",
             "background-color": (el) => (el.data("type") === "host" ? HOST_COLOR : PATHOGEN_COLOR),
-            color: "#0f172a",
+            color: "#141418",
             "font-family":
               "-apple-system, BlinkMacSystemFont, Segoe UI, system-ui, Helvetica Neue, Arial, sans-serif",
-            "font-size": 10,
+            "font-size": 11,
             "font-weight": 600,
             "text-wrap": "none",
             "text-valign": "top",
@@ -134,10 +134,10 @@ export function NetworkGraph({ nodes, edges, interactions = [] }) {
         {
           selector: "edge",
           style: {
-            width: 1.4,
-            "line-color": "#cbd5e1",
+            width: 1.5,
+            "line-color": "#b4b4c0",
             "curve-style": "bezier",
-            opacity: 0.85,
+            opacity: 0.88,
           },
         },
         {
@@ -150,7 +150,7 @@ export function NetworkGraph({ nodes, edges, interactions = [] }) {
         {
           selector: "edge:selected",
           style: {
-            width: 2.5,
+            width: 2.6,
             "line-color": HOST_COLOR,
             opacity: 1,
           },
@@ -274,18 +274,18 @@ export function NetworkGraph({ nodes, edges, interactions = [] }) {
 
   if (!nodes.length) {
     return (
-      <p className="border-y border-[var(--line)] py-8 text-sm text-[var(--muted)]">
+      <div className="rounded-2xl border border-[var(--line-strong)] bg-[var(--subtle)] p-6 text-sm font-medium text-[var(--muted)]">
         No positive interaction edges were returned to render in the graph.
-      </p>
+      </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      {/* Clean Minimalist Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] pb-3 text-xs">
-        <div className="flex flex-wrap items-center gap-4">
-          <span className="font-semibold text-[var(--body)]">Layout:</span>
+      {/* Rounded Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--line-strong)] bg-[var(--subtle)] px-4 py-3 text-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-bold text-[var(--ink)]">Layout:</span>
           {[
             ["cose", "Force (CoSE)"],
             ["concentric", "Concentric"],
@@ -298,10 +298,10 @@ export function NetworkGraph({ nodes, edges, interactions = [] }) {
               type="button"
               onClick={() => setLayoutMode(val)}
               aria-pressed={layoutMode === val}
-              className={`border-b-2 pb-1 font-medium transition ${
+              className={`rounded-lg border-2 px-3 py-1.5 text-sm font-semibold transition ${
                 layoutMode === val
-                  ? "border-[var(--brand)] font-semibold text-[var(--brand)]"
-                  : "border-transparent text-[var(--muted)] hover:text-[var(--ink)]"
+                  ? "border-[var(--brand)] bg-[var(--brand)] text-white"
+                  : "border-[var(--line-strong)] bg-white text-[var(--ink)] hover:border-[var(--brand)]"
               }`}
             >
               {label}
@@ -309,54 +309,56 @@ export function NetworkGraph({ nodes, edges, interactions = [] }) {
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-4">
-          <span className="inline-flex items-center gap-1.5 text-[var(--body)]">
-            <span className="h-2.5 w-2.5 rounded-full bg-[var(--host)]" />
+        <div className="flex flex-wrap items-center gap-3.5">
+          <span className="inline-flex items-center gap-1.5 font-medium text-[var(--body)]">
+            <span className="h-3 w-3 rounded-full bg-[var(--host)]" />
             Host ({network.hosts.length})
           </span>
-          <span className="inline-flex items-center gap-1.5 text-[var(--body)]">
-            <span className="h-2.5 w-2.5 rounded-full bg-[var(--pathogen)]" />
+          <span className="inline-flex items-center gap-1.5 font-medium text-[var(--body)]">
+            <span className="h-3 w-3 rounded-full bg-[var(--pathogen)]" />
             Pathogen ({network.pathogens.length})
           </span>
-          <span className="font-mono text-[var(--muted)]">{network.edges.length} edges</span>
+          <span className="font-mono font-semibold text-[var(--muted)]">
+            {network.edges.length} edges
+          </span>
           {network.clipped ? (
-            <span className="text-[var(--muted)]">(top 80/side shown)</span>
+            <span className="text-[var(--muted)]">(top 80/side)</span>
           ) : null}
           <button
             type="button"
             onClick={exportImage}
-            className="btn-outline !min-h-0 !px-2.5 !py-1 !text-xs"
+            className="btn-outline !min-h-0 !bg-white !px-3 !py-1.5 !text-sm"
           >
             Export PNG
           </button>
           <button
             type="button"
             onClick={exportJson}
-            className="btn-outline !min-h-0 !px-2.5 !py-1 !text-xs"
+            className="btn-outline !min-h-0 !bg-white !px-3 !py-1.5 !text-sm"
           >
             JSON
           </button>
         </div>
       </div>
 
-      {/* Graph Canvas + Clean Right Inspector Rail (No Boxy Cards!) */}
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
+      {/* Rounded Cytoscape Frame + Rounded Inspector Card */}
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
         <div
           ref={graphRef}
-          className="h-[520px] w-full rounded border border-[var(--line)] bg-[#fcfdfe] sm:h-[600px]"
+          className="h-[520px] w-full rounded-2xl border border-[var(--line-strong)] bg-[#fcfdfe] sm:h-[600px]"
         />
 
-        <aside className="space-y-5 xl:border-l xl:border-[var(--line)] xl:pl-6">
+        <aside className="rounded-2xl border border-[var(--line-strong)] bg-[var(--subtle)] p-5">
           {selectedNode ? (
-            <div className="space-y-4 text-xs">
+            <div className="space-y-4 text-sm">
               <div>
-                <p className="text-[var(--muted)]">Selected protein</p>
-                <p className="mt-0.5 break-all font-mono text-sm font-bold text-[var(--ink)]">
+                <p className="font-semibold text-[var(--muted)]">Selected protein</p>
+                <p className="mt-0.5 break-all font-mono text-base font-bold text-[var(--ink)]">
                   {selectedNode.label}
                 </p>
-                <p className="mt-1 font-mono text-[var(--muted)]">
+                <p className="mt-1 font-mono text-sm text-[var(--muted)]">
                   <span
-                    className={`font-semibold capitalize ${
+                    className={`font-bold capitalize ${
                       selectedNode.type === "host" ? "text-[var(--host)]" : "text-[var(--pathogen)]"
                     }`}
                   >
@@ -366,17 +368,17 @@ export function NetworkGraph({ nodes, edges, interactions = [] }) {
                 </p>
               </div>
 
-              <div className="border-t border-[var(--line)] pt-3">
-                <p className="font-semibold text-[var(--ink)]">DIAMOND SwissProt homolog</p>
+              <div className="border-t border-[var(--line)] pt-3.5">
+                <p className="font-bold text-[var(--ink)]">DIAMOND SwissProt homolog</p>
                 {selectedNode.hit && selectedNode.hit !== "no hit" ? (
-                  <div className="mt-1 space-y-1">
+                  <div className="mt-1.5 space-y-1">
                     <a
                       href={`https://www.uniprot.org/uniprotkb/${encodeURIComponent(
                         selectedNode.hitAccession || selectedNode.hit,
                       )}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="font-mono font-semibold text-[var(--host)] underline underline-offset-2"
+                      className="font-mono font-bold text-[var(--host)] underline underline-offset-2"
                     >
                       {selectedNode.hit} ↗
                     </a>
@@ -392,11 +394,11 @@ export function NetworkGraph({ nodes, edges, interactions = [] }) {
                 )}
               </div>
 
-              <div className="border-t border-[var(--line)] pt-3">
-                <p className="font-semibold text-[var(--ink)]">
+              <div className="border-t border-[var(--line)] pt-3.5">
+                <p className="font-bold text-[var(--ink)]">
                   Connected partners ({connectedNodes.length})
                 </p>
-                <ul className="mt-2 space-y-1">
+                <ul className="mt-2 space-y-1.5">
                   {connectedNodes.slice(0, 12).map((node) => (
                     <li key={node.id} className="flex items-baseline justify-between gap-2">
                       <button
@@ -405,11 +407,11 @@ export function NetworkGraph({ nodes, edges, interactions = [] }) {
                           setSelectedId(node.id);
                           setShowInteractions(true);
                         }}
-                        className="truncate font-mono font-medium text-[var(--host)] hover:underline"
+                        className="truncate font-mono text-sm font-semibold text-[var(--host)] hover:underline"
                       >
                         {node.label}
                       </button>
-                      <span className="shrink-0 font-mono text-[11px] text-[var(--muted)]">
+                      <span className="shrink-0 font-mono text-sm text-[var(--muted)]">
                         deg {node.degree}
                       </span>
                     </li>
@@ -421,7 +423,7 @@ export function NetworkGraph({ nodes, edges, interactions = [] }) {
               </div>
             </div>
           ) : (
-            <p className="text-xs text-[var(--muted)]">
+            <p className="text-sm text-[var(--muted)]">
               Click any node in the graph to inspect its interactions.
             </p>
           )}
@@ -431,7 +433,7 @@ export function NetworkGraph({ nodes, edges, interactions = [] }) {
       {/* Collapsible Edge Table */}
       <section className="space-y-3 border-t border-[var(--line)] pt-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 id="network-edge-heading" className="text-sm font-bold text-[var(--ink)]">
+          <h3 id="network-edge-heading" className="text-base font-bold text-[var(--ink)]">
             {selectedNode
               ? `Edges incident to ${selectedNode.label} (${filteredInteractions.length})`
               : `All network edges (${filteredInteractions.length})`}
@@ -441,7 +443,7 @@ export function NetworkGraph({ nodes, edges, interactions = [] }) {
             aria-expanded={showInteractions}
             aria-controls="network-edge-region"
             onClick={() => setShowInteractions((cur) => !cur)}
-            className="text-xs font-semibold text-[var(--host)] underline underline-offset-2"
+            className="btn-outline !min-h-0 !px-3.5 !py-1.5 !text-sm"
           >
             {showInteractions ? "Hide edge table" : "Show edge table"}
           </button>
@@ -453,34 +455,34 @@ export function NetworkGraph({ nodes, edges, interactions = [] }) {
             tabIndex={0}
             role="region"
             aria-labelledby="network-edge-heading"
-            className="hpi-table-region !max-h-72"
+            className="hpi-table-region !max-h-80"
           >
-            <table className="hpi-table text-left text-xs">
+            <table className="hpi-table text-left text-sm">
               <thead>
-                <tr className="text-xs font-semibold text-[var(--ink)]">
-                  <th className="px-3.5 py-2.5">Host Protein</th>
-                  <th className="px-3.5 py-2.5">Host SwissProt</th>
-                  <th className="px-3.5 py-2.5">Pathogen Protein</th>
-                  <th className="px-3.5 py-2.5">Pathogen SwissProt</th>
-                  <th className="px-3.5 py-2.5">Probability</th>
+                <tr className="text-sm font-semibold text-[var(--ink)]">
+                  <th className="px-4 py-3">Host Protein</th>
+                  <th className="px-4 py-3">Host SwissProt</th>
+                  <th className="px-4 py-3">Pathogen Protein</th>
+                  <th className="px-4 py-3">Pathogen SwissProt</th>
+                  <th className="px-4 py-3">Probability</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--line)]">
                 {filteredInteractions.map((interaction) => (
                   <tr key={interaction.id}>
-                    <th scope="row" className="px-3.5 py-2 font-mono font-semibold text-[var(--host)]">
+                    <th scope="row" className="px-4 py-2.5 font-mono font-semibold text-[var(--host)]">
                       {interaction.hostProtein}
                     </th>
-                    <td className="px-3.5 py-2 font-mono text-[var(--muted)]">
+                    <td className="px-4 py-2.5 font-mono text-[var(--muted)]">
                       {interaction.hostHit || "—"}
                     </td>
-                    <td className="px-3.5 py-2 font-mono font-semibold text-[var(--pathogen)]">
+                    <td className="px-4 py-2.5 font-mono font-semibold text-[var(--pathogen)]">
                       {interaction.pathogenProtein}
                     </td>
-                    <td className="px-3.5 py-2 font-mono text-[var(--muted)]">
+                    <td className="px-4 py-2.5 font-mono text-[var(--muted)]">
                       {interaction.pathogenHit || "—"}
                     </td>
-                    <td className="px-3.5 py-2 font-mono font-semibold text-[var(--ink)]">
+                    <td className="px-4 py-2.5 font-mono font-bold text-[var(--ink)]">
                       {interaction.confidence ? Number(interaction.confidence).toFixed(4) : "Curated"}
                     </td>
                   </tr>

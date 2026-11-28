@@ -10,7 +10,6 @@ import {
   aboutParagraphs,
   covidProteins,
   datasetParagraphs,
-  manuscriptCitation,
   modelOptions,
 } from "./content/siteContent";
 import { api } from "./lib/api";
@@ -25,7 +24,7 @@ function PageHeader({ kicker, title, detail, actions }) {
           {title}
         </h1>
         {detail ? (
-          <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">{detail}</p>
+          <p className="mt-2 text-[15px] leading-relaxed text-[var(--body)]">{detail}</p>
         ) : null}
       </div>
       {actions ? <div className="flex shrink-0 flex-wrap gap-2.5">{actions}</div> : null}
@@ -35,15 +34,15 @@ function PageHeader({ kicker, title, detail, actions }) {
 
 function JobStatusText({ status }) {
   const styles = {
-    queued: "text-amber-700 bg-amber-50",
-    running: "text-[var(--host)] bg-[var(--host-soft)]",
-    completed: "text-[var(--ok)] bg-[var(--ok-soft)]",
-    failed: "text-[var(--danger)] bg-[var(--danger-soft)]",
+    queued: "text-amber-800 bg-amber-50 border border-amber-200",
+    running: "text-[var(--host)] bg-[var(--host-soft)] border border-[#b9d9ee]",
+    completed: "text-[var(--ok)] bg-[var(--ok-soft)] border border-[#bbf7d0]",
+    failed: "text-[var(--danger)] bg-[var(--danger-soft)] border border-[#fecaca]",
   };
   return (
     <span
-      className={`rounded px-2.5 py-0.5 font-mono text-xs font-semibold capitalize ${
-        styles[status] || "bg-[var(--subtle)] text-[var(--muted)]"
+      className={`rounded-lg px-3 py-1 font-mono text-sm font-semibold capitalize ${
+        styles[status] || "border border-[var(--line-strong)] bg-[var(--subtle)] text-[var(--ink)]"
       }`}
     >
       {status}
@@ -131,87 +130,94 @@ function normalizeCovidNetwork(rawNetwork, selectedProtein) {
   return { nodes, edges, interactions };
 }
 
-export function SubmitPage({ navigate, initialModel }) {
-  return <SubmissionWorkspace navigate={navigate} initialModel={initialModel} />;
+export function SubmitPage({ navigate, initialModel, initialDemo = false }) {
+  return (
+    <SubmissionWorkspace
+      navigate={navigate}
+      initialModel={initialModel}
+      initialDemo={initialDemo}
+    />
+  );
 }
 
+const CAPABILITY_ITEMS = [
+  {
+    title: "4 Kingdom Models",
+    detail: "Plant–Pathogen, Human–Bacteria, Human–Virus & Animal",
+  },
+  {
+    title: "8 CNN Checkpoints",
+    detail: "Sensitive & Faster descriptor profiles per model",
+  },
+  {
+    title: "Protein & DNA/RNA",
+    detail: "Direct amino acid FASTA or TransDecoder ORF translation",
+  },
+  {
+    title: "Cytoscape + GO",
+    detail: "DIAMOND SwissProt hits, GO terms & interactive networks",
+  },
+];
+
 export function HomePage({ navigate }) {
-  const structuralCovid = ["SARS-CoV-2_spike", "SARS-CoV-2_N", "SARS-CoV-2_M", "SARS-CoV-2_E"].filter(
-    (p) => covidProteins.includes(p),
-  );
-  const nspCovid = covidProteins.filter((p) => p.includes("_nsp"));
-  const orfCovid = covidProteins.filter((p) => p.includes("_ORF"));
-
   return (
-    <div className="space-y-12">
-      {/* Section 1: Open Two-Column Scientific Lead + Unboxed Interactive Bipartite Network */}
-      <section className="grid items-start gap-10 lg:grid-cols-[0.95fr_1.15fr]">
-        <div className="space-y-5">
-          <p className="text-xs text-[var(--muted)]">
-            <a
-              href={manuscriptCitation.doiUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="font-semibold text-[var(--brand)] underline underline-offset-2"
-            >
-              Briefings in Bioinformatics (2022)
-            </a>{" "}
-            · doi:10.1093/bib/bbac125 · PMID 35511057
-          </p>
-
+    <div className="space-y-9">
+      {/* Clean Top Header Row */}
+      <section className="flex flex-col justify-between gap-5 border-b border-[var(--line)] pb-7 lg:flex-row lg:items-end">
+        <div className="max-w-3xl space-y-2.5">
           <h1 className="font-display text-3xl font-bold leading-[1.16] tracking-tight text-[var(--ink)] sm:text-4xl">
-            Sequence-based prediction and network analysis of host–pathogen protein interactions
+            deepHPI: Host–Pathogen Protein Interaction Prediction
           </h1>
-
-          <p className="text-[15px] leading-relaxed text-[var(--body)]">
-            deepHPI predicts inter-species protein–protein interactions directly from amino acid or
-            nucleotide FASTA sequences across{" "}
-            <strong>Plant–Pathogen, Human–Bacteria, Human–Virus, and Animal–Pathogen</strong>{" "}
-            systems using kingdom-specific 1D convolutional neural networks, DIAMOND SwissProt/GO
-            functional annotation, and interactive Cytoscape bipartite graphs.
-          </p>
-
-          <div className="flex flex-wrap items-center gap-4 pt-1">
-            <RouteLink href="/submit" navigate={navigate} className="btn-primary">
-              Predict Host × Pathogen FASTA →
-            </RouteLink>
-            <RouteLink
-              href="/human-covid-ppi"
-              navigate={navigate}
-              className="text-sm font-semibold text-[var(--brand)] underline underline-offset-4 hover:text-[var(--brand-dark)]"
-            >
-              Browse Human–SARS-CoV-2 Atlas (27 proteins)
-            </RouteLink>
-          </div>
-
-          <p className="border-t border-[var(--line)] pt-4 text-xs leading-relaxed text-[var(--muted)]">
-            <strong className="font-semibold text-[var(--ink)]">Scope:</strong> 4 kingdom model
-            families · 8 trained CNN checkpoints (Sensitive &amp; Faster) · Protein &amp; nucleotide
-            (TransDecoder ORF) inputs · Up to 10,000 candidate pairs per run.
+          <p className="text-base leading-relaxed text-[var(--body)]">
+            Predict inter-species host–pathogen protein interactions from protein or nucleotide
+            FASTA sequences using kingdom-specific 1D-CNNs, SwissProt/GO annotation, and
+            interactive Cytoscape networks.
           </p>
         </div>
+        <div className="shrink-0">
+          <RouteLink href="/submit" navigate={navigate} className="btn-primary">
+            Predict Interactions →
+          </RouteLink>
+        </div>
+      </section>
 
+      {/* Rounded 4-Capability Summary Row */}
+      <section aria-label="Platform capabilities" className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+        {CAPABILITY_ITEMS.map((item) => (
+          <div
+            key={item.title}
+            className="rounded-xl border border-[var(--line-strong)] bg-[var(--subtle)] px-4 py-3.5"
+          >
+            <p className="font-display text-base font-bold text-[var(--ink)]">{item.title}</p>
+            <p className="mt-1 text-sm leading-snug text-[var(--muted)]">{item.detail}</p>
+          </div>
+        ))}
+      </section>
+
+      {/* Rounded 1D-CNN Workflow Card */}
+      <section>
+        <DeepHpiPipelineSVG />
+      </section>
+
+      {/* Rounded Interactive Bipartite Interactome Showcase Card */}
+      <section>
         <BipartiteInteractomeSVG
-          onSelectModel={(modelCode) => navigate(`/submit?model=${encodeURIComponent(modelCode)}`)}
+          onSelectModel={(modelCode) =>
+            navigate(`/submit?model=${encodeURIComponent(modelCode)}&demo=1`)
+          }
         />
       </section>
 
-      {/* Section 2: Clean Booktabs Table of the 4 Trained Kingdom Models (Zero Bento Cards!) */}
-      <section className="space-y-3 border-t border-[var(--line)] pt-10">
-        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-baseline">
-          <div>
-            <p className="sci-kicker">Trained Model Families</p>
-            <h2 id="home-models-heading" className="mt-0.5 font-display text-xl font-bold text-[var(--ink)] sm:text-2xl">
-              Kingdom-stratified host–pathogen inference architectures
-            </h2>
-          </div>
-          <RouteLink
-            href="/datasets"
-            navigate={navigate}
-            className="text-xs font-semibold text-[var(--brand)] underline underline-offset-2"
+      {/* Rounded 4-Kingdom Model Table */}
+      <section className="space-y-3.5">
+        <div>
+          <p className="sci-kicker">Trained Kingdom Models</p>
+          <h2
+            id="home-models-heading"
+            className="mt-0.5 font-display text-xl font-bold text-[var(--ink)] sm:text-2xl"
           >
-            Training benchmarks &amp; dataset provenance →
-          </RouteLink>
+            Host–Pathogen Prediction Models
+          </h2>
         </div>
 
         <div
@@ -220,39 +226,49 @@ export function HomePage({ navigate }) {
           aria-labelledby="home-models-heading"
           className="hpi-table-region"
         >
-          <table className="hpi-table hpi-table-responsive text-left text-xs sm:text-[13px]">
+          <table className="hpi-table hpi-table-responsive text-left text-sm">
             <thead>
-              <tr className="text-xs font-semibold text-[var(--ink)]">
-                <th className="px-3.5 py-3">Model</th>
-                <th className="px-3.5 py-3">Biological Scope</th>
-                <th className="px-3.5 py-3">Sensitive Descriptor Vector</th>
-                <th className="px-3.5 py-3">Faster Vector</th>
-                <th className="px-3.5 py-3 text-right">Workbench</th>
+              <tr className="text-sm font-semibold text-[var(--ink)]">
+                <th className="px-4 py-3.5">Model</th>
+                <th className="px-4 py-3.5">Biological Scope</th>
+                <th className="px-4 py-3.5">Sensitive Vector</th>
+                <th className="px-4 py-3.5">Faster Vector</th>
+                <th className="px-4 py-3.5 text-right">Demo</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--line)]">
               {modelOptions.map((m) => (
                 <tr key={m.id}>
-                  <th scope="row" className="whitespace-nowrap px-3.5 py-3 font-semibold text-[var(--ink)]">
+                  <th scope="row" className="whitespace-nowrap px-4 py-3.5 font-bold text-[var(--ink)]">
                     {m.label}{" "}
-                    <span className="font-mono text-xs font-normal text-[var(--muted)]">({m.tag})</span>
+                    <span className="font-mono text-sm font-semibold text-[var(--brand)]">
+                      ({m.tag})
+                    </span>
                   </th>
-                  <td data-label="Scope" className="px-3.5 py-3 text-[var(--body)]">
+                  <td data-label="Biological Scope" className="px-4 py-3.5 text-[var(--body)]">
                     {m.note}
                   </td>
-                  <td data-label="Sensitive Vector" className="whitespace-nowrap px-3.5 py-3 font-mono text-xs text-[var(--body)]">
+                  <td
+                    data-label="Sensitive Vector"
+                    className="whitespace-nowrap px-4 py-3.5 font-mono text-sm text-[var(--body)]"
+                  >
                     {m.sensitiveDim}
                   </td>
-                  <td data-label="Faster Vector" className="whitespace-nowrap px-3.5 py-3 font-mono text-xs text-[var(--muted)]">
+                  <td
+                    data-label="Faster Vector"
+                    className="whitespace-nowrap px-4 py-3.5 font-mono text-sm text-[var(--muted)]"
+                  >
                     {m.fastDim}
                   </td>
-                  <td data-label="Workbench" className="whitespace-nowrap px-3.5 py-3 text-right">
+                  <td data-label="Demo" className="whitespace-nowrap px-4 py-3.5 text-right">
                     <button
                       type="button"
-                      onClick={() => navigate(`/submit?model=${encodeURIComponent(m.id)}`)}
-                      className="font-semibold text-[var(--brand)] underline underline-offset-2 hover:text-[var(--brand-dark)]"
+                      onClick={() =>
+                        navigate(`/submit?model=${encodeURIComponent(m.id)}&demo=1`)
+                      }
+                      className="btn-outline !min-h-0 !border-[var(--brand)] !px-3.5 !py-1.5 !text-sm !text-[var(--brand)] hover:!bg-[var(--brand-soft)]"
                     >
-                      Predict {m.tag} →
+                      Load {m.tag} →
                     </button>
                   </td>
                 </tr>
@@ -262,63 +278,30 @@ export function HomePage({ navigate }) {
         </div>
       </section>
 
-      {/* Section 3: Unboxed Horizontal 1D-CNN Pipeline Figure */}
-      <section className="pt-2">
-        <DeepHpiPipelineSVG />
-      </section>
-
-      {/* Section 4: Open SARS-CoV-2 Interactome Index (Typographic Index, No Squared Chips!) */}
-      <section className="space-y-4 border-t border-[var(--line)] pt-10">
-        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-baseline">
-          <div>
+      {/* Clean 2-Column Bottom Row: SARS-CoV-2 Atlas + Primary Publication */}
+      <section className="grid gap-6 lg:grid-cols-2">
+        <div className="flex flex-col justify-between rounded-2xl border border-[var(--line-strong)] bg-[var(--paper)] p-6">
+          <div className="space-y-2">
             <p className="sci-kicker">Curated Reference Interactome</p>
-            <h2 className="mt-0.5 font-display text-xl font-bold text-[var(--ink)] sm:text-2xl">
-              Human × SARS-CoV-2 protein interaction atlas (27 viral baits)
+            <h2 className="font-display text-xl font-bold text-[var(--ink)]">
+              Human × SARS-CoV-2 Interactome Atlas
             </h2>
+            <p className="text-[15px] leading-relaxed text-[var(--body)]">
+              Explore curated human cellular interactors across all 27 SARS-CoV-2 viral baits—structural
+              (Spike, E, M, N), replicase (nsp1–nsp16), and accessory (ORF3a–ORF10) proteins—with
+              gene-symbol filtering, TSV download, and interactive Cytoscape graphs.
+            </p>
           </div>
-          <RouteLink
-            href="/human-covid-ppi"
-            navigate={navigate}
-            className="text-xs font-semibold text-[var(--brand)] underline underline-offset-2"
-          >
-            Open interactive tables &amp; Cytoscape graphs →
-          </RouteLink>
+
+          <div className="mt-5">
+            <RouteLink href="/human-covid-ppi" navigate={navigate} className="btn-primary">
+              Browse SARS-CoV-2 Atlas →
+            </RouteLink>
+          </div>
         </div>
 
-        <p className="max-w-4xl text-sm leading-relaxed text-[var(--body)]">
-          Explore pre-compiled human host cellular interactors across SARS-CoV-2 structural,
-          replicase non-structural, and accessory proteins. Select any viral protein below to launch
-          its bipartite Cytoscape network directly:
-        </p>
-
-        <dl className="grid gap-5 pt-1 text-xs sm:grid-cols-3">
-          {[
-            ["Structural proteins", structuralCovid],
-            ["Non-structural (replicase)", nspCovid],
-            ["Accessory factors", orfCovid],
-          ].map(([groupTitle, list]) => (
-            <div key={groupTitle} className="border-l-2 border-[var(--line-strong)] pl-3.5">
-              <dt className="font-semibold text-[var(--ink)]">{groupTitle}</dt>
-              <dd className="mt-1.5 leading-6 text-[var(--muted)]">
-                {list.map((prot, idx) => (
-                  <span key={prot}>
-                    {idx > 0 ? " · " : ""}
-                    <RouteLink
-                      href={`/human-covid-ppi/${encodeURIComponent(prot)}`}
-                      navigate={navigate}
-                      className="font-mono text-[var(--brand)] hover:underline"
-                    >
-                      {prot.replace("SARS-CoV-2_", "")}
-                    </RouteLink>
-                  </span>
-                ))}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <ManuscriptCitation card />
       </section>
-
-      <ManuscriptCitation />
     </div>
   );
 }
@@ -328,34 +311,32 @@ export function AboutPage({ navigate }) {
     <div className="space-y-10">
       <PageHeader
         kicker="About deepHPI"
-        title="Deep learning platform for host–pathogen protein–protein interaction discovery"
-        detail="Overview of the convolutional sequence-descriptor architecture, functional homology annotation, and bipartite network analysis published in Briefings in Bioinformatics."
+        title="Sequence-based host–pathogen protein interaction platform"
+        detail="Overview of the convolutional sequence-descriptor architecture, DIAMOND SwissProt/GO annotation, and interactive network viewer."
         actions={
           <RouteLink href="/submit" navigate={navigate} className="btn-primary">
-            Open Predict PPI →
+            Predict PPI →
           </RouteLink>
         }
       />
 
-      {/* Flowing Scientific Prose + Clean Academic Figure (No Stacked Boxes!) */}
-      <div className="grid items-start gap-10 lg:grid-cols-[1.05fr_0.95fr]">
+      <div className="grid items-start gap-8 lg:grid-cols-[1.05fr_0.95fr]">
         <div className="space-y-4 text-[15px] leading-relaxed text-[var(--body)]">
           {aboutParagraphs.map((paragraph, idx) => (
             <p key={idx}>{paragraph}</p>
           ))}
         </div>
 
-        <figure className="m-0 space-y-2.5">
+        <figure className="m-0 space-y-3 rounded-2xl border border-[var(--line-strong)] bg-[var(--subtle)] p-5">
           <img
             src={withBasePath("/assets/DeepHPI-GA.png")}
-            alt="Published DeepHPI graphical abstract illustrating sequence encoding, 1D-CNN inference, and network visualization"
-            className="w-full border-y border-[var(--line)] py-3"
+            alt="deepHPI graphical overview showing sequence encoding, 1D-CNN inference, and Cytoscape visualization"
+            className="w-full rounded-xl bg-white p-2"
           />
-          <figcaption className="text-xs leading-relaxed text-[var(--muted)]">
-            <strong className="font-semibold text-[var(--ink)]">Figure 1.</strong> Overview of the
-            deepHPI workflow from dual host–pathogen sequence cohorts through physicochemical
-            feature extraction, 1D-CNN classification, DIAMOND SwissProt/GO annotation, and
-            Cytoscape network visualization (Kaundal <em>et al.</em>, 2022).
+          <figcaption className="text-sm leading-relaxed text-[var(--body)]">
+            End-to-end deepHPI workflow from dual host–pathogen FASTA cohorts through
+            physicochemical descriptor extraction, 1D-CNN classification, SwissProt/GO annotation,
+            and Cytoscape network visualization.
           </figcaption>
         </figure>
       </div>
@@ -369,80 +350,72 @@ export function DatasetsPage({ navigate }) {
   return (
     <div className="space-y-10">
       <PageHeader
-        kicker="Models & Benchmark Data"
-        title="Curated host–pathogen training cohorts & checkpoint specifications"
-        detail="Experimental interaction curation from HPIDB and PredHPI, non-interacting negative sampling, and input vector dimensions across all eight trained CNN checkpoints."
+        kicker="Kingdom Models"
+        title="Trained model families & descriptor vector specifications"
+        detail="Summary of the four host–pathogen model families and feature vector dimensions across Sensitive and Faster checkpoints."
         actions={
           <RouteLink href="/submit" navigate={navigate} className="btn-primary">
-            Screen Sequences →
+            Predict PPI →
           </RouteLink>
         }
       />
 
-      {/* Flowing Academic Prose Alongside Clean Benchmark Figure (Zero "Benchmark Note 01/02/03" Cards!) */}
-      <div className="grid items-start gap-10 lg:grid-cols-[1.05fr_0.95fr]">
+      <div className="grid items-start gap-8 lg:grid-cols-[1.05fr_0.95fr]">
         <div className="space-y-4 text-[15px] leading-relaxed text-[var(--body)]">
-          <h2 className="font-display text-xl font-bold text-[var(--ink)]">
-            Benchmark dataset construction &amp; negative-pair curation
-          </h2>
           {datasetParagraphs.map((paragraph, index) => (
             <p key={index}>{paragraph}</p>
           ))}
         </div>
 
-        <figure className="m-0 space-y-2.5">
+        <figure className="m-0 space-y-3 rounded-2xl border border-[var(--line-strong)] bg-[var(--subtle)] p-5">
           <img
             src={withBasePath("/assets/DeepHPI_Dataset.png")}
-            alt="DeepHPI benchmark dataset assembly from HPIDB, PredHPI, and Russell negative dataset across human, animal, and plant systems"
-            className="w-full border-y border-[var(--line)] py-3"
+            alt="Curated host-pathogen interaction sources across plant, human, and animal systems"
+            className="w-full rounded-xl bg-white p-2"
           />
-          <figcaption className="text-xs leading-relaxed text-[var(--muted)]">
-            <strong className="font-semibold text-[var(--ink)]">Figure 1.</strong> Assembly and 9:1
-            training/testing partitioning of positive host–pathogen interaction pairs (HPIDB and
-            PredHPI) and shortest-path negative controls across human, animal, and plant systems.
+          <figcaption className="text-sm leading-relaxed text-[var(--body)]">
+            Curated host–pathogen interaction sources across plant, human–bacteria, human–virus,
+            and animal systems.
           </figcaption>
         </figure>
       </div>
 
-      {/* Clean Booktabs Checkpoint Specification Table */}
-      <section className="space-y-3 border-t border-[var(--line)] pt-8">
-        <div>
-          <h2 id="model-spec-heading" className="font-display text-xl font-bold text-[var(--ink)]">
-            Table 1. Descriptor encodings and input vector dimensions across all eight checkpoints
-          </h2>
-        </div>
+      <section className="space-y-3">
+        <h2 id="model-spec-heading" className="font-display text-xl font-bold text-[var(--ink)]">
+          Checkpoint Descriptor Dimensions
+        </h2>
         <div
           tabIndex={0}
           role="region"
           aria-labelledby="model-spec-heading"
           className="hpi-table-region"
         >
-          <table className="hpi-table hpi-table-responsive text-left text-xs sm:text-[13px]">
+          <table className="hpi-table hpi-table-responsive text-left text-sm">
             <thead>
-              <tr className="text-xs font-semibold text-[var(--ink)]">
-                <th className="p-3.5">Code</th>
-                <th className="p-3.5">System</th>
-                <th className="p-3.5">Sensitive Checkpoint (Best_*.pth)</th>
-                <th className="p-3.5">Faster Checkpoint (Fast_*.pth)</th>
-                <th className="p-3.5">Target Taxa</th>
+              <tr className="text-sm font-semibold text-[var(--ink)]">
+                <th className="p-4">Code</th>
+                <th className="p-4">System</th>
+                <th className="p-4">Sensitive Vector</th>
+                <th className="p-4">Faster Vector</th>
+                <th className="p-4">Target Organisms</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--line)]">
               {modelOptions.map((m) => (
                 <tr key={m.id}>
-                  <th scope="row" className="p-3.5 font-mono font-bold text-[var(--host)]">
+                  <th scope="row" className="p-4 font-mono font-bold text-[var(--host)]">
                     {m.tag}
                   </th>
-                  <td data-label="System" className="p-3.5 font-semibold text-[var(--ink)]">
+                  <td data-label="System" className="p-4 font-semibold text-[var(--ink)]">
                     {m.label}
                   </td>
-                  <td data-label="Sensitive" className="p-3.5 font-mono text-xs text-[var(--body)]">
+                  <td data-label="Sensitive" className="p-4 font-mono text-sm text-[var(--body)]">
                     {m.sensitiveDim}
                   </td>
-                  <td data-label="Faster" className="p-3.5 font-mono text-xs text-[var(--muted)]">
+                  <td data-label="Faster" className="p-4 font-mono text-sm text-[var(--muted)]">
                     {m.fastDim}
                   </td>
-                  <td data-label="Target Taxa" className="p-3.5 text-[var(--muted)]">
+                  <td data-label="Target Organisms" className="p-4 text-[var(--body)]">
                     {m.hosts} × {m.pathogens}
                   </td>
                 </tr>
@@ -465,7 +438,7 @@ const helpContents = [
   ["pairwise", "Pairwise TSV filter"],
   ["results", "Ranked report & GO"],
   ["network", "Cytoscape network"],
-  ["limits", "Submission thresholds"],
+  ["limits", "Submission limits"],
   ["privacy", "Job tokens & retention"],
   ["troubleshooting", "Troubleshooting"],
   ["citation", "Citation"],
@@ -475,27 +448,26 @@ export function HelpPage({ navigate }) {
   return (
     <div className="space-y-8">
       <PageHeader
-        kicker="User Manual"
-        title="Input preparation, model selection & output interpretation"
-        detail="Documentation for FASTA formatting, nucleotide ORF extraction, candidate-pair filtering, SwissProt/GO homology tables, and bipartite network visualization."
+        kicker="User Guide"
+        title="Input preparation, model selection & output guide"
+        detail="Practical instructions for FASTA formatting, nucleotide ORF translation, pairwise TSV filtering, SwissProt/GO results, and Cytoscape visualization."
         actions={
           <RouteLink href="/submit" navigate={navigate} className="btn-primary">
-            Open Predict PPI →
+            Predict PPI →
           </RouteLink>
         }
       />
 
-      <div className="grid items-start gap-10 lg:grid-cols-[210px_minmax(0,1fr)]">
-        {/* Clean Left Contents Rail (border-r hairline, NOT a box!) */}
-        <aside className="lg:sticky lg:top-20 lg:border-r lg:border-[var(--line)] lg:pr-5">
-          <p className="text-xs font-bold text-[var(--ink)]">On this page</p>
-          <nav aria-label="Manual sections" className="mt-2.5">
-            <ol className="space-y-1.5 text-xs">
+      <div className="grid items-start gap-10 lg:grid-cols-[220px_minmax(0,1fr)]">
+        <aside className="rounded-2xl border border-[var(--line-strong)] bg-[var(--subtle)] p-4 lg:sticky lg:top-20">
+          <p className="text-sm font-bold text-[var(--ink)]">On this page</p>
+          <nav aria-label="Guide sections" className="mt-2.5">
+            <ol className="space-y-1.5 text-sm">
               {helpContents.map(([id, label]) => (
                 <li key={id}>
                   <a
                     href={`#${id}`}
-                    className="block py-0.5 text-[var(--muted)] transition hover:text-[var(--host)]"
+                    className="block rounded-lg px-2.5 py-1 font-medium text-[var(--body)] transition hover:bg-white hover:text-[var(--brand)]"
                   >
                     {label}
                   </a>
@@ -505,9 +477,8 @@ export function HelpPage({ navigate }) {
           </nav>
         </aside>
 
-        {/* Clean Continuous Documentation Stream Divided by Hairlines */}
-        <div className="min-w-0 divide-y divide-[var(--line)] text-sm leading-relaxed text-[var(--body)]">
-          <section id="quick-start" className="scroll-mt-20 pb-7 space-y-3">
+        <div className="min-w-0 divide-y divide-[var(--line)] text-[15px] leading-relaxed text-[var(--body)]">
+          <section id="quick-start" className="scroll-mt-20 space-y-3 pb-7">
             <h2 className="font-display text-lg font-bold text-[var(--ink)]">1. Quick start</h2>
             <ol className="list-decimal space-y-1.5 pl-5">
               <li>
@@ -520,13 +491,13 @@ export function HelpPage({ navigate }) {
                 fusion, recommended) or <em>Faster</em> (single-descriptor rapid screen).
               </li>
               <li>
-                <strong>Supply Host and Pathogen FASTA records</strong> via paste, file upload, or
-                direct UniProtKB / NCBI Protein accession lookup.
+                <strong>Supply Host and Pathogen sequences</strong> via FASTA paste, file upload, or
+                UniProtKB / NCBI Protein accession lookup.
               </li>
               <li>
                 <strong>Optionally restrict candidate pairs</strong> with a two-column tab-separated
                 list (<code className="font-mono">host_id ⇥ pathogen_id</code>), or leave blank for
-                all-vs-all Cartesian evaluation.
+                all-vs-all evaluation.
               </li>
               <li>
                 <strong>Inspect and export results</strong> as TSV/CSV tables alongside interactive
@@ -535,33 +506,31 @@ export function HelpPage({ navigate }) {
             </ol>
           </section>
 
-          <section id="sequence-input" className="scroll-mt-20 py-7 space-y-3">
+          <section id="sequence-input" className="scroll-mt-20 space-y-3 py-7">
             <h2 className="font-display text-lg font-bold text-[var(--ink)]">
               2. Sequence &amp; ORF formatting
             </h2>
             <p>
-              Host and pathogen sequences are entered in separate FASTA editors. Every record must
-              start with a <code className="font-mono text-[var(--ink)]">&gt;identifier</code> header
-              whose first whitespace-delimited token is unique within that input side.
+              Host and pathogen sequences are entered in separate panes. Every record must start
+              with a <code className="font-mono text-[var(--ink)]">&gt;identifier</code> header whose
+              first whitespace-delimited token is unique within that input side.
             </p>
             <ul className="list-disc space-y-1.5 pl-5">
               <li>
-                <strong>Protein FASTA (AA):</strong> Accepts standard IUPAC amino acid characters.
-                Each protein must contain at least <strong>30 canonical amino acids</strong> so
-                lag-28 autocorrelation descriptors (<code className="font-mono">PAAC</code>,{" "}
-                <code className="font-mono">APAAC</code>, <code className="font-mono">Moreau–Broto</code>)
-                can be computed cleanly.
+                <strong>Protein (AA):</strong> Accepts standard IUPAC amino acids. Each protein must
+                contain at least <strong>30 canonical amino acids</strong> for lag-28 autocorrelation
+                descriptors (<code className="font-mono">PAAC</code>,{" "}
+                <code className="font-mono">APAAC</code>, <code className="font-mono">Moreau–Broto</code>).
               </li>
               <li>
-                <strong>Nucleotide FASTA (NT):</strong> Accepts <code className="font-mono">A, C, G, T, U, N</code>{" "}
-                and standard ambiguity symbols. Candidate open reading frames are translated
-                automatically with <code className="font-mono">TransDecoder.LongOrfs</code> prior to
-                feature extraction.
+                <strong>Nucleotide (DNA / RNA):</strong> Accepts <code className="font-mono">A, C, G, T, U, N</code>.
+                Candidate open reading frames are translated automatically with{" "}
+                <code className="font-mono">TransDecoder.LongOrfs</code> before feature extraction.
               </li>
             </ul>
           </section>
 
-          <section id="model-family" className="scroll-mt-20 py-7 space-y-2">
+          <section id="model-family" className="scroll-mt-20 space-y-2 py-7">
             <h2 className="font-display text-lg font-bold text-[var(--ink)]">
               3. Kingdom model selection
             </h2>
@@ -569,26 +538,25 @@ export function HelpPage({ navigate }) {
               Use <strong>Plant–Pathogen (PP)</strong> for plant hosts and phytopathogens;{" "}
               <strong>Human–Bacteria (HBP)</strong> for bacterial effectors and human host targets;{" "}
               <strong>Human–Virus (HVP)</strong> for viral proteins and human cellular factors; and{" "}
-              <strong>Animal–Pathogen (AP)</strong> for broader vertebrate or veterinary host–pathogen
-              cohorts.
+              <strong>Animal–Pathogen (AP)</strong> for vertebrate or veterinary host–pathogen pairs.
             </p>
           </section>
 
-          <section id="prediction-mode" className="scroll-mt-20 py-7 space-y-2">
+          <section id="prediction-mode" className="scroll-mt-20 space-y-2 py-7">
             <h2 className="font-display text-lg font-bold text-[var(--ink)]">
-              4. Sensitive vs. Faster checkpoints
+              4. Sensitive vs. Faster profiles
             </h2>
             <p>
               <strong>Sensitive</strong> executes the complete multi-descriptor stack (<code className="font-mono">252-d</code>{" "}
               for <code className="font-mono">PP</code>; <code className="font-mono">1,230-d</code>{" "}
               for <code className="font-mono">HBP</code>, <code className="font-mono">HVP</code>, and{" "}
-              <code className="font-mono">AP</code>). <strong>Faster</strong> uses a streamlined
-              descriptor representation (<code className="font-mono">152-d APAAC</code> or{" "}
-              <code className="font-mono">686-d Conjoint Triad</code>) for rapid exploratory screening.
+              <code className="font-mono">AP</code>). <strong>Faster</strong> uses a compact single-descriptor
+              vector (<code className="font-mono">152-d APAAC</code> or{" "}
+              <code className="font-mono">686-d Conjoint Triad</code>) for rapid screening.
             </p>
           </section>
 
-          <section id="pairwise" className="scroll-mt-20 py-7 space-y-2.5">
+          <section id="pairwise" className="scroll-mt-20 space-y-2.5 py-7">
             <h2 className="font-display text-lg font-bold text-[var(--ink)]">
               5. Optional pairwise TSV filter
             </h2>
@@ -597,31 +565,30 @@ export function HelpPage({ navigate }) {
               combination. To score specific pairs only, provide two tab-separated columns without a
               header row:
             </p>
-            <pre className="overflow-x-auto border-l-2 border-[var(--line-strong)] bg-[var(--subtle)] px-3.5 py-2.5 font-mono text-xs text-[var(--ink)]">
+            <pre className="overflow-x-auto rounded-xl border border-[var(--line-strong)] bg-[var(--subtle)] px-4 py-3 font-mono text-sm text-[var(--ink)]">
               {"host_protein_1\tpathogen_protein_1\nhost_protein_2\tpathogen_protein_3"}
             </pre>
           </section>
 
-          <section id="results" className="scroll-mt-20 py-7 space-y-2">
+          <section id="results" className="scroll-mt-20 space-y-2 py-7">
             <h2 className="font-display text-lg font-bold text-[var(--ink)]">
               6. Ranked report &amp; SwissProt / Gene Ontology annotation
             </h2>
             <p>
-              Candidate pairs scoring at or above <code className="font-mono">0.50</code> are
-              ordered by descending confidence alongside top DIAMOND SwissProt homologs, organism
-              annotations, and Gene Ontology (GO) terms. Results can be exported in TSV or CSV
-              format, and individual sequences can be inspected directly from each row.
+              Candidate pairs scoring at or above <code className="font-mono">0.50</code> are ordered
+              by descending confidence alongside top DIAMOND SwissProt homologs, organism names, and
+              Gene Ontology (GO) terms, with one-click TSV and CSV export.
             </p>
           </section>
 
-          <section id="network" className="scroll-mt-20 py-7 space-y-2">
+          <section id="network" className="scroll-mt-20 space-y-2 py-7">
             <h2 className="font-display text-lg font-bold text-[var(--ink)]">
-              7. Bipartite Cytoscape network
+              7. Cytoscape network
             </h2>
             <p>
-              Host targets (navy) and pathogen proteins (burgundy) are rendered as an interactive
-              bipartite graph supporting Force (CoSE), Concentric, Circular, Hierarchy, and Grid
-              layouts, node-degree inspection, 2× PNG image export, and JSON graph export.
+              Host targets (blue) and pathogen proteins (burgundy) render as an interactive network
+              supporting Force (CoSE), Concentric, Circular, Hierarchy, and Grid layouts plus
+              2× PNG and JSON export.
             </p>
           </section>
 
@@ -629,18 +596,18 @@ export function HelpPage({ navigate }) {
             <ServiceLimits />
           </div>
 
-          <section id="privacy" className="scroll-mt-20 py-7 space-y-2">
+          <section id="privacy" className="scroll-mt-20 space-y-2 py-7">
             <h2 className="font-display text-lg font-bold text-[var(--ink)]">
               9. Browser-scoped job tokens &amp; 30-day retention
             </h2>
             <p>
-              Submitted jobs issue an unguessable access token saved locally in your browser profile.
-              Revisit completed reports from the same browser within 30 days, and export TSV/JSON
-              files for permanent archival.
+              Submitted jobs issue a private access token stored locally in your browser. Revisit
+              completed reports from the same browser within 30 days, and download TSV/JSON files for
+              long-term archival.
             </p>
           </section>
 
-          <section id="troubleshooting" className="scroll-mt-20 py-7 space-y-3">
+          <section id="troubleshooting" className="scroll-mt-20 space-y-3 py-7">
             <h2 className="font-display text-lg font-bold text-[var(--ink)]">
               10. Troubleshooting
             </h2>
@@ -659,16 +626,15 @@ export function HelpPage({ navigate }) {
                 </dd>
               </div>
               <div>
-                <dt className="font-semibold text-[var(--ink)]">Completed job with zero predicted interactions</dt>
+                <dt className="font-semibold text-[var(--ink)]">Zero predicted interactions</dt>
                 <dd className="text-[var(--muted)]">
-                  Indicates that no submitted candidate pair scored ≥ 0.50 under the selected kingdom
-                  model and descriptor profile.
+                  Indicates no submitted candidate pair scored ≥ 0.50 under the selected model and profile.
                 </dd>
               </div>
             </dl>
           </section>
 
-          <div id="citation" className="scroll-mt-20 pt-2">
+          <div id="citation" className="scroll-mt-20 pt-6">
             <ManuscriptCitation />
           </div>
         </div>
@@ -749,13 +715,13 @@ export function CovidPage({ protein = null, navigate }) {
         kicker="Human × SARS-CoV-2 Interactome Atlas"
         title={
           viewingNetwork
-            ? `Bipartite network: ${selectedProtein}`
-            : "Curated SARS-CoV-2 host–pathogen interactions (27 viral proteins)"
+            ? `Network: ${selectedProtein}`
+            : "Curated SARS-CoV-2 host–pathogen interactions (27 viral baits)"
         }
         detail={
           viewingNetwork
             ? "Interactive Cytoscape graph of human cellular proteins associated with the selected SARS-CoV-2 viral bait."
-            : "Select any SARS-CoV-2 structural, non-structural, or accessory protein to inspect human host targets, filter gene symbols, download TSV data, or open its network graph."
+            : "Select any SARS-CoV-2 structural, replicase, or accessory protein to inspect human host targets, filter gene symbols, download TSV data, or open its network graph."
         }
         actions={
           viewingNetwork ? (
@@ -776,11 +742,11 @@ export function CovidPage({ protein = null, navigate }) {
 
       {viewingNetwork ? (
         loading ? (
-          <p className="py-8 text-sm text-[var(--muted)]">
+          <p className="py-8 text-sm font-medium text-[var(--muted)]">
             Loading {selectedProtein} interaction network…
           </p>
         ) : error ? (
-          <div className="border-l-4 border-[var(--danger)] bg-[var(--danger-soft)] p-4 text-sm font-medium text-[var(--danger)]">
+          <div className="rounded-xl border border-[var(--danger)] bg-[var(--danger-soft)] p-4 text-sm font-medium text-[var(--danger)]">
             {error}
           </div>
         ) : network?.nodes ? (
@@ -790,23 +756,22 @@ export function CovidPage({ protein = null, navigate }) {
             interactions={network.interactions}
           />
         ) : (
-          <p className="py-8 text-sm text-[var(--muted)]">
+          <p className="py-8 text-sm font-medium text-[var(--muted)]">
             No network data available for {selectedProtein}.
           </p>
         )
       ) : (
         <div className="space-y-4">
-          {/* Clean Horizontal Toolbar (No Heavy Side Card!) */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--line-strong)] bg-[var(--subtle)] p-4">
             <div className="flex flex-wrap items-center gap-3">
-              <label htmlFor="covid-protein-select" className="text-xs font-semibold text-[var(--body)]">
-                Viral protein:
+              <label htmlFor="covid-protein-select" className="text-sm font-bold text-[var(--ink)]">
+                Viral bait:
               </label>
               <select
                 id="covid-protein-select"
                 value={selectedProtein}
                 onChange={(e) => setSelectedProtein(e.target.value)}
-                className="hpi-field !w-auto !py-1.5 font-mono text-xs font-semibold"
+                className="hpi-field !w-auto !py-2 font-mono text-sm font-semibold"
               >
                 {covidProteins.map((prot) => (
                   <option key={prot} value={prot}>
@@ -815,7 +780,7 @@ export function CovidPage({ protein = null, navigate }) {
                 ))}
               </select>
 
-              <span className="font-mono text-xs text-[var(--muted)]">
+              <span className="font-mono text-sm font-medium text-[var(--muted)]">
                 {loading
                   ? "Loading…"
                   : `${filteredRows.length.toLocaleString()} of ${rows.length.toLocaleString()} human targets`}
@@ -836,7 +801,7 @@ export function CovidPage({ protein = null, navigate }) {
                   autoCapitalize="none"
                   spellCheck={false}
                   placeholder="Filter gene symbol or UniProt ID…"
-                  className="hpi-field !w-60 !px-3 !py-1.5 text-xs"
+                  className="hpi-field !w-64 !px-3.5 !py-2 text-sm"
                 />
               </search>
 
@@ -844,7 +809,7 @@ export function CovidPage({ protein = null, navigate }) {
                 type="button"
                 disabled={!rows.length}
                 onClick={() => downloadCovidRows(selectedProtein, rows)}
-                className="btn-outline !min-h-0 !px-3 !py-1.5 !text-xs"
+                className="btn-outline !min-h-0 !px-3.5 !py-2 !text-sm"
               >
                 Download TSV ({rows.length})
               </button>
@@ -852,7 +817,7 @@ export function CovidPage({ protein = null, navigate }) {
           </div>
 
           {error ? (
-            <div className="border-l-4 border-[var(--danger)] bg-[var(--danger-soft)] p-4 text-sm font-medium text-[var(--danger)]">
+            <div className="rounded-xl border border-[var(--danger)] bg-[var(--danger-soft)] p-4 text-sm font-medium text-[var(--danger)]">
               {error}
             </div>
           ) : (
@@ -862,19 +827,19 @@ export function CovidPage({ protein = null, navigate }) {
               aria-label={`Human interactors for ${selectedProtein}`}
               className="hpi-table-region"
             >
-              <table className="hpi-table hpi-table-responsive text-left text-xs sm:text-[13px]">
+              <table className="hpi-table hpi-table-responsive text-left text-sm">
                 <thead>
-                  <tr className="text-xs font-semibold text-[var(--ink)]">
-                    <th className="px-3.5 py-2.5">Human UniProtKB</th>
-                    <th className="px-3.5 py-2.5">Gene Symbol</th>
-                    <th className="px-3.5 py-2.5">SARS-CoV-2 Bait</th>
-                    <th className="px-3.5 py-2.5">Viral Accession</th>
+                  <tr className="text-sm font-semibold text-[var(--ink)]">
+                    <th className="px-4 py-3">Human UniProtKB</th>
+                    <th className="px-4 py-3">Gene Symbol</th>
+                    <th className="px-4 py-3">SARS-CoV-2 Bait</th>
+                    <th className="px-4 py-3">Viral Accession</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--line)]">
                   {previewRows.map((row, idx) => (
                     <tr key={`${row.proteinA}-${row.Gene_Symbol}-${idx}`}>
-                      <th scope="row" className="px-3.5 py-2.5 font-mono font-semibold text-[var(--host)]">
+                      <th scope="row" className="px-4 py-3 font-mono font-semibold text-[var(--host)]">
                         {row.proteinA ? (
                           <a
                             href={`https://www.uniprot.org/uniprotkb/${encodeURIComponent(row.proteinA)}`}
@@ -888,13 +853,13 @@ export function CovidPage({ protein = null, navigate }) {
                           "—"
                         )}
                       </th>
-                      <td data-label="Gene Symbol" className="px-3.5 py-2.5 font-semibold text-[var(--ink)]">
+                      <td data-label="Gene Symbol" className="px-4 py-3 font-semibold text-[var(--ink)]">
                         {row.Gene_Symbol || "—"}
                       </td>
-                      <td data-label="SARS-CoV-2 Bait" className="px-3.5 py-2.5 font-mono text-[var(--pathogen)]">
+                      <td data-label="SARS-CoV-2 Bait" className="px-4 py-3 font-mono text-[var(--pathogen)]">
                         {row.proteinB || selectedProtein}
                       </td>
-                      <td data-label="Viral Accession" className="px-3.5 py-2.5 font-mono text-[var(--muted)]">
+                      <td data-label="Viral Accession" className="px-4 py-3 font-mono text-[var(--muted)]">
                         {row.Accession || "—"}
                       </td>
                     </tr>
@@ -905,9 +870,9 @@ export function CovidPage({ protein = null, navigate }) {
           )}
 
           {filteredRows.length > 200 ? (
-            <p className="text-xs text-[var(--muted)]">
+            <p className="text-sm text-[var(--muted)]">
               Showing first 200 of {filteredRows.length.toLocaleString()} rows. Use{" "}
-              <strong>Download TSV</strong> to export the complete table.
+              <strong>Download TSV</strong> to export the complete dataset.
             </p>
           ) : null}
         </div>
@@ -975,7 +940,7 @@ export function ResultsPage({ jobId, navigate }) {
                 navigate={navigate}
                 className="btn-primary"
               >
-                Open Bipartite Network →
+                Open Network →
               </RouteLink>
             ) : null}
             <RouteLink href="/submit" navigate={navigate} className="btn-outline">
@@ -986,36 +951,35 @@ export function ResultsPage({ jobId, navigate }) {
       />
 
       {error ? (
-        <div className="border-l-4 border-[var(--danger)] bg-[var(--danger-soft)] p-4 text-sm font-medium text-[var(--danger)]">
+        <div className="rounded-xl border border-[var(--danger)] bg-[var(--danger-soft)] p-4 text-sm font-medium text-[var(--danger)]">
           {error}
         </div>
       ) : null}
 
       {job ? (
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--line)] pb-5 text-xs">
-          <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--line-strong)] bg-[var(--subtle)] px-5 py-4 text-sm">
+          <div className="flex flex-wrap items-center gap-3">
             <JobStatusText status={job.status} />
-            {" "}
-            <span className="text-sm text-[var(--body)]">{job.message}</span>
+            <span className="font-medium text-[var(--body)]">{job.message}</span>
             {job.stage && job.status !== "completed" ? (
-              <span className="font-mono text-[var(--muted)]"> ({job.stage})</span>
+              <span className="font-mono text-[var(--muted)]">({job.stage})</span>
             ) : null}
           </div>
 
           {job.summary ? (
-            <div className="flex flex-wrap items-center gap-3 font-mono text-[var(--muted)]">
+            <div className="flex flex-wrap items-center gap-3 font-mono text-sm text-[var(--muted)]">
               <span>
                 Positive pairs:{" "}
                 <strong className="text-[var(--ink)]">{job.summary.interactionCount ?? rows.length}</strong>
               </span>
               <span className="text-[var(--line-strong)]" aria-hidden="true">·</span>
               <span>
-                Interacting hosts:{" "}
+                Hosts:{" "}
                 <strong className="text-[var(--host)]">{job.summary.hostProteinCount ?? 0}</strong>
               </span>
               <span className="text-[var(--line-strong)]" aria-hidden="true">·</span>
               <span>
-                Interacting pathogens:{" "}
+                Pathogens:{" "}
                 <strong className="text-[var(--pathogen)]">{job.summary.pathogenProteinCount ?? 0}</strong>
               </span>
             </div>
@@ -1024,14 +988,14 @@ export function ResultsPage({ jobId, navigate }) {
       ) : null}
 
       {job?.status === "failed" && job.error ? (
-        <div className="border-l-4 border-[var(--danger)] bg-[var(--danger-soft)] p-4 text-sm text-[var(--danger)]">
+        <div className="rounded-xl border border-[var(--danger)] bg-[var(--danger-soft)] p-4 text-sm font-medium text-[var(--danger)]">
           {job.error}
         </div>
       ) : null}
 
       {job?.status === "queued" || job?.status === "running" ? (
-        <p className="py-6 text-sm text-[var(--muted)]">
-          This page refreshes automatically every 3 seconds until scoring and SwissProt/GO annotation complete.
+        <p className="py-4 text-sm font-medium text-[var(--muted)]">
+          Refreshing automatically every 3 seconds until scoring and SwissProt/GO annotation complete.
         </p>
       ) : null}
 
@@ -1066,8 +1030,8 @@ export function NetworkPage({ jobId, navigate }) {
   return (
     <div className="space-y-6">
       <PageHeader
-        kicker="Bipartite Interactome"
-        title={`Interaction network · ${jobId}`}
+        kicker="Interaction Network"
+        title={`Network · ${jobId}`}
         detail={
           job
             ? `Model ${job.model} (${job.feature === "best" ? "Sensitive" : "Faster"})`
@@ -1085,7 +1049,7 @@ export function NetworkPage({ jobId, navigate }) {
       />
 
       {error ? (
-        <div className="border-l-4 border-[var(--danger)] bg-[var(--danger-soft)] p-4 text-sm font-medium text-[var(--danger)]">
+        <div className="rounded-xl border border-[var(--danger)] bg-[var(--danger-soft)] p-4 text-sm font-medium text-[var(--danger)]">
           {error}
         </div>
       ) : network ? (
@@ -1095,7 +1059,7 @@ export function NetworkPage({ jobId, navigate }) {
           interactions={network.interactions || []}
         />
       ) : (
-        <p className="py-8 text-sm text-[var(--muted)]">Loading Cytoscape network…</p>
+        <p className="py-8 text-sm font-medium text-[var(--muted)]">Loading Cytoscape network…</p>
       )}
     </div>
   );
@@ -1103,14 +1067,14 @@ export function NetworkPage({ jobId, navigate }) {
 
 export function NotFoundPage({ navigate }) {
   return (
-    <div className="space-y-4 py-12">
+    <div className="rounded-2xl border border-[var(--line-strong)] bg-[var(--subtle)] p-8">
       <p className="sci-kicker">404</p>
-      <h1 className="font-display text-2xl font-bold text-[var(--ink)]">Page not found</h1>
-      <p className="max-w-lg text-sm text-[var(--muted)]">
-        The requested deepHPI route does not exist. Return to the overview or launch a new
+      <h1 className="mt-1 font-display text-2xl font-bold text-[var(--ink)]">Page not found</h1>
+      <p className="mt-2 max-w-lg text-[15px] text-[var(--body)]">
+        The requested deepHPI route does not exist. Return to the overview or start a new
         host–pathogen interaction prediction.
       </p>
-      <div className="flex gap-3 pt-2">
+      <div className="mt-5 flex flex-wrap gap-3">
         <RouteLink href="/" navigate={navigate} className="btn-primary">
           Overview
         </RouteLink>

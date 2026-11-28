@@ -138,11 +138,11 @@ export function ResultsTable({ rows }) {
 
   if (!sortedRows.length) {
     return (
-      <div className="border-y border-[var(--line)] py-8">
+      <div className="rounded-2xl border border-[var(--line-strong)] bg-[var(--subtle)] p-6">
         <h3 className="text-base font-bold text-[var(--ink)]">
           No candidate pairs crossed the positive interaction threshold (P ≥ 0.50)
         </h3>
-        <p className="mt-1 max-w-2xl text-sm text-[var(--muted)]">
+        <p className="mt-1.5 max-w-2xl text-sm text-[var(--muted)]">
           All submitted host–pathogen pairs were evaluated cleanly, and none exceeded the 0.50
           probability cutoff under the selected kingdom model and descriptor profile.
         </p>
@@ -152,14 +152,14 @@ export function ResultsTable({ rows }) {
 
   return (
     <>
-      <section className="space-y-3">
+      <section className="space-y-3.5">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <h2 id="deephpi-results-heading" className="text-base font-bold text-[var(--ink)]">
+          <h2 id="deephpi-results-heading" className="text-lg font-bold text-[var(--ink)]">
             Predicted host–pathogen pairs ({filteredRows.length.toLocaleString()} of{" "}
             {sortedRows.length.toLocaleString()})
           </h2>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <search>
               <label htmlFor="results-filter" className="visually-hidden">
                 Filter predicted pairs by protein ID, SwissProt hit, or GO term
@@ -173,7 +173,7 @@ export function ResultsTable({ rows }) {
                 autoCapitalize="none"
                 spellCheck={false}
                 placeholder="Filter protein, SwissProt, GO…"
-                className="hpi-field !w-56 !px-3 !py-1.5 text-xs"
+                className="hpi-field !w-64 !px-3.5 !py-2 text-sm"
               />
             </search>
             <button
@@ -181,7 +181,7 @@ export function ResultsTable({ rows }) {
               onClick={() =>
                 exportTable(sortedRows, "\t", "DeepHPI-results.tsv", "text/tab-separated-values")
               }
-              className="btn-primary !min-h-0 !px-3 !py-1.5 !text-xs"
+              className="btn-primary !min-h-0 !px-3.5 !py-2 !text-sm"
             >
               Download TSV
             </button>
@@ -190,7 +190,7 @@ export function ResultsTable({ rows }) {
               onClick={() =>
                 exportTable(sortedRows, ",", "DeepHPI-results.csv", "text/csv;charset=utf-8")
               }
-              className="btn-outline !min-h-0 !px-3 !py-1.5 !text-xs"
+              className="btn-outline !min-h-0 !px-3.5 !py-2 !text-sm"
             >
               CSV
             </button>
@@ -203,18 +203,18 @@ export function ResultsTable({ rows }) {
           aria-labelledby="deephpi-results-heading"
           className="hpi-table-region"
         >
-          <table className="hpi-table hpi-table-responsive text-left text-xs">
+          <table className="hpi-table hpi-table-responsive text-left text-sm">
             <thead>
-              <tr className="text-xs font-semibold text-[var(--ink)]">
-                <th className="px-3.5 py-2.5">Host Protein</th>
-                <th className="px-3.5 py-2.5">Rank</th>
-                <th className="px-3.5 py-2.5">Host SwissProt</th>
-                <th className="px-3.5 py-2.5">Host GO</th>
-                <th className="px-3.5 py-2.5">Pathogen Protein</th>
-                <th className="px-3.5 py-2.5">Pathogen SwissProt</th>
-                <th className="px-3.5 py-2.5">Pathogen GO</th>
-                <th className="px-3.5 py-2.5">Probability</th>
-                <th className="px-3.5 py-2.5 text-right">Sequences</th>
+              <tr className="text-sm font-semibold text-[var(--ink)]">
+                <th className="px-4 py-3">Host Protein</th>
+                <th className="px-4 py-3">Rank</th>
+                <th className="px-4 py-3">Host SwissProt</th>
+                <th className="px-4 py-3">Host GO</th>
+                <th className="px-4 py-3">Pathogen Protein</th>
+                <th className="px-4 py-3">Pathogen SwissProt</th>
+                <th className="px-4 py-3">Pathogen GO</th>
+                <th className="px-4 py-3">Probability</th>
+                <th className="px-4 py-3 text-right">Sequences</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--line)]">
@@ -222,19 +222,19 @@ export function ResultsTable({ rows }) {
                 const score = Number(row["Confidence Score"] || 0);
                 return (
                   <tr key={`${row["Host Protein"]}-${row["Pathogen Protein"]}-${index}`}>
-                    <th scope="row" className="px-3.5 py-2.5 font-mono font-semibold text-[var(--host)]">
+                    <th scope="row" className="px-4 py-3 font-mono font-semibold text-[var(--host)]">
                       {row["Host Protein"]}
                     </th>
-                    <td data-label="Rank" className="px-3.5 py-2.5 font-mono text-[var(--muted)]">
+                    <td data-label="Rank" className="px-4 py-3 font-mono text-[var(--muted)]">
                       {index + 1}
                     </td>
-                    <td data-label="Host SwissProt" className="px-3.5 py-2.5 font-mono">
+                    <td data-label="Host SwissProt" className="px-4 py-3 font-mono">
                       {row["Host Hit"] && row["Host Hit"] !== "no hit" ? (
                         <a
                           href={`https://www.uniprot.org/uniprotkb/${encodeURIComponent(row["Host Hit"])}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-[var(--host)] underline underline-offset-2"
+                          className="font-semibold text-[var(--host)] underline underline-offset-2"
                         >
                           {row["Host Hit"]}
                         </a>
@@ -244,24 +244,24 @@ export function ResultsTable({ rows }) {
                     </td>
                     <td
                       data-label="Host GO"
-                      className="max-w-[14rem] truncate px-3.5 py-2.5 text-[var(--muted)]"
+                      className="max-w-[14rem] truncate px-4 py-3 text-[var(--muted)]"
                       title={row["Host GO"] || ""}
                     >
                       {goPreview(row["Host GO"])}
                     </td>
                     <td
                       data-label="Pathogen Protein"
-                      className="px-3.5 py-2.5 font-mono font-semibold text-[var(--pathogen)]"
+                      className="px-4 py-3 font-mono font-semibold text-[var(--pathogen)]"
                     >
                       {row["Pathogen Protein"]}
                     </td>
-                    <td data-label="Pathogen SwissProt" className="px-3.5 py-2.5 font-mono">
+                    <td data-label="Pathogen SwissProt" className="px-4 py-3 font-mono">
                       {row["Pathogen Hit"] && row["Pathogen Hit"] !== "no hit" ? (
                         <a
                           href={`https://www.uniprot.org/uniprotkb/${encodeURIComponent(row["Pathogen Hit"])}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-[var(--pathogen)] underline underline-offset-2"
+                          className="font-semibold text-[var(--pathogen)] underline underline-offset-2"
                         >
                           {row["Pathogen Hit"]}
                         </a>
@@ -271,19 +271,19 @@ export function ResultsTable({ rows }) {
                     </td>
                     <td
                       data-label="Pathogen GO"
-                      className="max-w-[14rem] truncate px-3.5 py-2.5 text-[var(--muted)]"
+                      className="max-w-[14rem] truncate px-4 py-3 text-[var(--muted)]"
                       title={row["Pathogen GO"] || ""}
                     >
                       {goPreview(row["Pathogen GO"])}
                     </td>
-                    <td data-label="Probability" className="px-3.5 py-2.5 font-mono font-semibold text-[var(--ink)]">
+                    <td data-label="Probability" className="px-4 py-3 font-mono font-bold text-[var(--ink)]">
                       {score.toFixed(4)}
                     </td>
-                    <td data-label="Sequences" className="px-3.5 py-2.5 text-right">
+                    <td data-label="Sequences" className="px-4 py-3 text-right">
                       <button
                         type="button"
                         onClick={() => setActiveRow(row)}
-                        className="font-medium text-[var(--host)] underline underline-offset-2"
+                        className="rounded-lg border border-[var(--line-strong)] bg-[var(--subtle)] px-3 py-1 text-sm font-semibold text-[var(--host)] transition hover:border-[var(--host)]"
                       >
                         View
                       </button>
@@ -319,52 +319,52 @@ export function ResultsTable({ rows }) {
                 <button
                   type="submit"
                   onClick={closeViewer}
-                  className="btn-outline !min-h-0 !px-3 !py-1 !text-xs"
+                  className="btn-outline !min-h-0 !px-3.5 !py-1.5 !text-sm"
                 >
                   Close
                 </button>
               </form>
             </div>
 
-            <div className="mt-5 grid gap-6 lg:grid-cols-2 text-xs">
+            <div className="mt-5 grid gap-6 text-sm lg:grid-cols-2">
               <div className="space-y-2">
                 <p className="font-bold text-[var(--host)]">Host Target</p>
-                <p className="font-medium text-[var(--ink)]">
+                <p className="font-semibold text-[var(--ink)]">
                   SwissProt: {activeRow["Host Hit"] || "no hit"}
                 </p>
                 {activeRow["Host Description"] ? (
-                  <p className="text-[var(--muted)]">{activeRow["Host Description"]}</p>
+                  <p className="text-[var(--body)]">{activeRow["Host Description"]}</p>
                 ) : null}
                 {activeRow["Host Organism"] ? (
                   <p className="italic text-[var(--muted)]">{activeRow["Host Organism"]}</p>
                 ) : null}
                 {activeRow["Host GO"] ? (
-                  <p className="break-all font-mono text-[11px] text-[var(--muted)]">
+                  <p className="break-all font-mono text-sm text-[var(--muted)]">
                     {activeRow["Host GO"]}
                   </p>
                 ) : null}
-                <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded border border-[var(--line)] bg-[var(--subtle)] p-3 font-mono text-[11px] leading-5 text-[var(--ink)]">
+                <pre className="max-h-52 overflow-auto whitespace-pre-wrap break-all rounded-xl border border-[var(--line-strong)] bg-[var(--subtle)] p-3.5 font-mono text-sm leading-6 text-[var(--ink)]">
                   {activeRow["Host Sequence"]}
                 </pre>
               </div>
 
               <div className="space-y-2 lg:border-l lg:border-[var(--line)] lg:pl-6">
                 <p className="font-bold text-[var(--pathogen)]">Pathogen Protein</p>
-                <p className="font-medium text-[var(--ink)]">
+                <p className="font-semibold text-[var(--ink)]">
                   SwissProt: {activeRow["Pathogen Hit"] || "no hit"}
                 </p>
                 {activeRow["Pathogen Description"] ? (
-                  <p className="text-[var(--muted)]">{activeRow["Pathogen Description"]}</p>
+                  <p className="text-[var(--body)]">{activeRow["Pathogen Description"]}</p>
                 ) : null}
                 {activeRow["Pathogen Organism"] ? (
                   <p className="italic text-[var(--muted)]">{activeRow["Pathogen Organism"]}</p>
                 ) : null}
                 {activeRow["Pathogen GO"] ? (
-                  <p className="break-all font-mono text-[11px] text-[var(--muted)]">
+                  <p className="break-all font-mono text-sm text-[var(--muted)]">
                     {activeRow["Pathogen GO"]}
                   </p>
                 ) : null}
-                <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded border border-[var(--line)] bg-[var(--subtle)] p-3 font-mono text-[11px] leading-5 text-[var(--ink)]">
+                <pre className="max-h-52 overflow-auto whitespace-pre-wrap break-all rounded-xl border border-[var(--line-strong)] bg-[var(--subtle)] p-3.5 font-mono text-sm leading-6 text-[var(--ink)]">
                   {activeRow["Pathogen Sequence"]}
                 </pre>
               </div>

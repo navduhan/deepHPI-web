@@ -33,29 +33,29 @@ export default function RouteError({
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-16">
-      <section className="space-y-4 border-t border-[var(--line)] pt-6">
+      <section className="space-y-4 rounded-2xl border border-[var(--line-strong)] bg-[var(--paper)] p-6 sm:p-8">
         <p className="sci-kicker">Application Recovery</p>
         <h1 className="font-display text-2xl font-bold text-[var(--ink)]">
           Interface update detected — reload required
         </h1>
-        <p className="text-sm leading-relaxed text-[var(--muted)]">
+        <p className="text-[15px] leading-relaxed text-[var(--body)]">
           A newer release of deepHPI was deployed while this browser tab remained open, or a
           temporary network interruption occurred during navigation. Reloading fetches the current
           application cleanly.
         </p>
-        <div className="flex flex-wrap gap-2.5 pt-1">
+        <div className="flex flex-wrap gap-3 pt-1">
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="btn-primary text-xs"
+            className="btn-primary"
           >
             Reload Page
           </button>
-          <button type="button" onClick={() => reset()} className="btn-outline text-xs">
+          <button type="button" onClick={() => reset()} className="btn-outline">
             Try Again
           </button>
-          <a href={withBasePath("/submit")} className="btn-outline text-xs">
-            Open Predict PPI →
+          <a href={withBasePath("/submit")} className="btn-outline">
+            Predict PPI →
           </a>
         </div>
       </section>

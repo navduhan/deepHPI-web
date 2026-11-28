@@ -2,9 +2,7 @@ export const navigationItems = [
   { href: "/", label: "Overview" },
   { href: "/submit", label: "Predict PPI" },
   { href: "/human-covid-ppi", label: "SARS-CoV-2 Atlas" },
-  { href: "/datasets", label: "Models & Data" },
-  { href: "/about", label: "About" },
-  { href: "/help", label: "Manual" },
+  { href: "/help", label: "Guide" },
 ];
 
 export const manuscriptCitation = {
@@ -31,9 +29,9 @@ export const manuscriptCitation = {
 export const serviceLimits = [
   { label: "Host sequences", value: "≤500", note: "FASTA records per job" },
   { label: "Pathogen sequences", value: "≤500", note: "FASTA records per job" },
-  { label: "Candidate pairs", value: "≤10,000", note: "Cartesian screen or pairwise list" },
-  { label: "Combined input", value: "2,000,000", note: "maximum total characters" },
-  { label: "Sequence length", value: "30–50,000", note: "standard AAs (or translatable NT)" },
+  { label: "Candidate pairs", value: "≤10,000", note: "All-vs-all screen or TSV list" },
+  { label: "Combined input", value: "2,000,000", note: "Maximum total characters" },
+  { label: "Sequence length", value: "30–50,000", note: "Standard AAs or translatable NT" },
   { label: "Accession fetch", value: "≤100", note: "UniProtKB or NCBI Protein IDs" },
 ];
 
@@ -43,14 +41,14 @@ export const featureOptions = [
     label: "Sensitive",
     short: "Best",
     checkpointPrefix: "Best_*.pth",
-    note: "Multi-descriptor feature fusion (PAAC + CTDC/CTDT or PAAC + Conjoint Triad + Moreau–Broto) for maximum interaction recall.",
+    note: "Multi-descriptor fusion for maximum interaction recall.",
   },
   {
     id: "fast",
     label: "Faster",
     short: "Fast",
     checkpointPrefix: "Fast_*.pth",
-    note: "Streamlined single-descriptor profile (APAAC or Conjoint Triad) for rapid exploratory screening of larger cohorts.",
+    note: "Streamlined single-descriptor vector for rapid batch screening.",
   },
 ];
 
@@ -59,54 +57,58 @@ export const modelOptions = [
     id: "PP",
     label: "Plant–Pathogen",
     tag: "PP",
+    compactDims: "252-d / 152-d",
     sensitiveDim: "252-d (PAAC + CTDC + CTDT)",
     fastDim: "152-d (APAAC)",
-    hosts: "Crop & model plants (Arabidopsis, Citrus, rice, tomato, etc.)",
+    hosts: "Crop & model plants (Arabidopsis, Citrus, rice, tomato)",
     pathogens: "Phytopathogenic bacteria, fungi & oomycetes",
-    note: "Trained on experimentally curated plant–pathogen effector–target interactions.",
+    note: "Crop and model plants vs. bacterial, fungal, and oomycete pathogens.",
   },
   {
     id: "HBP",
     label: "Human–Bacteria",
     tag: "HBP",
+    compactDims: "1,230-d / 686-d",
     sensitiveDim: "1,230-d (PAAC + CTriad + Moreau–Broto)",
     fastDim: "686-d (Conjoint Triad)",
     hosts: "Homo sapiens proteome",
     pathogens: "Intracellular & extracellular bacterial pathogens",
-    note: "Screens bacterial secreted virulence factors and effectors against human host proteins.",
+    note: "Human cellular targets vs. intracellular and extracellular bacteria.",
   },
   {
     id: "HVP",
     label: "Human–Virus",
     tag: "HVP",
+    compactDims: "1,230-d / 686-d",
     sensitiveDim: "1,230-d (PAAC + CTriad + Moreau–Broto)",
     fastDim: "686-d (Conjoint Triad)",
     hosts: "Homo sapiens proteome",
     pathogens: "RNA & DNA human viruses (including coronaviruses)",
-    note: "Identifies viral structural and non-structural protein interactions with human cellular hubs.",
+    note: "Human host proteins vs. structural and non-structural viral proteins.",
   },
   {
     id: "AP",
     label: "Animal–Pathogen",
     tag: "AP",
+    compactDims: "1,230-d / 686-d",
     sensitiveDim: "1,230-d (PAAC + CTriad + Moreau–Broto)",
     fastDim: "686-d (Conjoint Triad)",
     hosts: "Vertebrate & livestock animal hosts",
     pathogens: "Zoonotic, veterinary & cross-species pathogens",
-    note: "Broad animal host–pathogen interaction inference beyond human-restricted cohorts.",
+    note: "Vertebrate and livestock hosts vs. zoonotic and veterinary pathogens.",
   },
 ];
 
 export const aboutParagraphs = [
-  "Host–pathogen protein–protein interactions (HP-PPIs) govern pathogen attachment, effector translocation, immune evasion, and host transcriptional reprogramming across plant, human, and veterinary disease systems. DeepHPI provides a unified sequence-based convolutional deep learning platform that moves directly from dual FASTA inputs to ranked interaction probabilities, SwissProt/Gene Ontology functional context, and interactive bipartite network exploration.",
-  "Rather than relying on structural templates or interolog availability alone, DeepHPI encodes physicochemical, composition-transition-distribution, autocorrelation, and conjoint-triad sequence descriptors for each candidate host–pathogen pair and evaluates the concatenated 1D feature tensor through system-specific convolutional neural networks (1D-CNNs) published in Briefings in Bioinformatics (2022).",
-  "Every submitted job runs inside an isolated private workspace protected by a browser-scoped cryptographic token. Returned positive pairs (P ≥ 0.50) are annotated against curated SwissProt references via DIAMOND homology search and linked directly to a multi-layout Cytoscape interactome viewer with high-resolution PNG, TSV, and JSON export.",
+  "deepHPI predicts inter-species host–pathogen protein–protein interactions directly from amino acid or nucleotide FASTA sequences across plant, human, and animal systems.",
+  "For every candidate host–pathogen pair, deepHPI encodes physicochemical, composition-transition-distribution, autocorrelation, and conjoint-triad sequence descriptors and scores the concatenated 1D vector with kingdom-specific convolutional neural networks.",
+  "Positive predictions (P ≥ 0.50) are annotated against curated SwissProt references with DIAMOND homology search, Gene Ontology terms, and an interactive Cytoscape network viewer.",
 ];
 
 export const datasetParagraphs = [
-  "DeepHPI provides four dedicated biological model families—Plant–Pathogen (PP), Human–Bacteria (HBP), Human–Virus (HVP), and Animal–Pathogen (AP)—constructed from experimentally validated host–pathogen interaction repositories including HPIDB, IntAct, Mentha, BioGRID, Mint, VirHostNet, and String curated records.",
-  "Positive interaction benchmarks were partitioned strictly by biological kingdom system and filtered to remove redundant or low-quality entries. Non-interacting reference pairs were sampled across subcellularly separated and non-co-occurring host–pathogen protein pairs to reflect realistic screening specificity.",
-  "Alongside on-demand sequence prediction, DeepHPI ships an interactive 27-protein SARS-CoV-2 × Human interactome atlas covering structural (Spike, E, M, N), non-structural (nsp1–nsp16), and accessory (ORF3a–ORF10) viral proteins with one-click TSV download and live Cytoscape network visualization.",
+  "deepHPI provides four biological model families—Plant–Pathogen (PP), Human–Bacteria (HBP), Human–Virus (HVP), and Animal–Pathogen (AP)—trained on experimentally verified interactions curated from HPIDB, IntAct, Mentha, BioGRID, Mint, VirHostNet, and STRING.",
+  "Each model family includes Sensitive multi-descriptor checkpoints and Faster single-descriptor checkpoints so users can balance maximum recall against rapid cohort-scale screening.",
+  "Alongside sequence-based prediction, deepHPI includes a 27-protein Human × SARS-CoV-2 interactome atlas covering structural (Spike, E, M, N), replicase (nsp1–nsp16), and accessory (ORF3a–ORF10) proteins.",
 ];
 
 export const covidProteins = [

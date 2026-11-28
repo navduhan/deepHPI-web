@@ -5,7 +5,7 @@ const SYSTEMS = [
     id: "HVP",
     code: "HVP",
     title: "Human–Virus",
-    caption: "SARS-CoV-2 viral proteins targeting human entry, mitochondrial & RNA-granule hubs",
+    caption: "SARS-CoV-2 viral proteins targeting human entry, mitochondrial, and RNA-granule hubs",
     vectorSpec: "1,230-d Sensitive · 686-d Faster",
     pathogens: [
       { name: "Spike (S)", role: "Surface glycoprotein" },
@@ -32,7 +32,7 @@ const SYSTEMS = [
     id: "HBP",
     code: "HBP",
     title: "Human–Bacteria",
-    caption: "Type III/IV secreted bacterial effectors hijacking human kinase & vesicular pathways",
+    caption: "Secreted bacterial effectors targeting human kinase, phosphatase, and endosomal hubs",
     vectorSpec: "1,230-d Sensitive · 686-d Faster",
     pathogens: [
       { name: "SopB", role: "Phosphoinositide phosphatase" },
@@ -59,7 +59,7 @@ const SYSTEMS = [
     id: "PP",
     code: "PP",
     title: "Plant–Pathogen",
-    caption: "Phytopathogen secreted effectors targeting plant pattern-recognition & immune hubs",
+    caption: "Phytopathogen effectors targeting plant pattern-recognition and defense kinase hubs",
     vectorSpec: "252-d Sensitive · 152-d Faster",
     pathogens: [
       { name: "HopO1-1", role: "ADP-ribosyltransferase" },
@@ -86,7 +86,7 @@ const SYSTEMS = [
     id: "AP",
     code: "AP",
     title: "Animal–Pathogen",
-    caption: "Zoonotic and veterinary pathogen surface adhesins & effectors across vertebrate hosts",
+    caption: "Zoonotic and veterinary pathogen adhesins and effectors across vertebrate hosts",
     vectorSpec: "1,230-d Sensitive · 686-d Faster",
     pathogens: [
       { name: "InlA", role: "Internalin adhesin" },
@@ -111,27 +111,41 @@ const SYSTEMS = [
   },
 ];
 
-const NODE_Y = [78, 134, 190, 246];
+const NODE_Y = [80, 138, 196, 254];
 
 export function BipartiteInteractomeSVG({ onSelectModel }) {
   const [activeId, setActiveId] = useState("HVP");
   const [hoveredEdge, setHoveredEdge] = useState(null);
   const active = SYSTEMS.find((item) => item.id === activeId) || SYSTEMS[0];
+  const activeTabId = `network-tab-${active.id}`;
 
   return (
-    <figure className="m-0">
-      {/* Clean Underline Kingdom Tabs (no squared button boxes) */}
-      <div
-        className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)]"
-        role="tablist"
-        aria-label="Inspect kingdom interaction topology"
-      >
-        <div className="flex flex-wrap gap-4">
+    <figure className="m-0 rounded-2xl border border-[var(--line-strong)] bg-[var(--paper)] p-5 sm:p-6">
+      {/* Header + Rounded Kingdom Pill Tabs */}
+      <div className="flex flex-col justify-between gap-3 border-b border-[var(--line)] pb-4 lg:flex-row lg:items-end">
+        <div>
+          <p className="sci-kicker">Interaction Examples</p>
+          <h2 className="mt-0.5 font-display text-xl font-bold text-[var(--ink)] sm:text-2xl">
+            Representative Host–Pathogen Networks
+          </h2>
+          <p className="mt-1 text-sm text-[var(--muted)]">
+            <span className="font-bold text-[var(--ink)]">{active.title}</span>
+            <span className="mx-1.5 text-[var(--line-strong)]" aria-hidden="true">·</span>
+            <span className="font-mono">{active.vectorSpec}</span>
+          </p>
+        </div>
+
+        <div
+          className="flex items-center gap-2 overflow-x-auto"
+          role="tablist"
+          aria-label="Inspect kingdom interaction topology"
+        >
           {SYSTEMS.map((sys) => {
             const selected = sys.id === activeId;
             return (
               <button
                 key={sys.id}
+                id={`network-tab-${sys.id}`}
                 type="button"
                 role="tab"
                 aria-selected={selected}
@@ -139,167 +153,163 @@ export function BipartiteInteractomeSVG({ onSelectModel }) {
                   setActiveId(sys.id);
                   setHoveredEdge(null);
                 }}
-                className={`-mb-px border-b-2 pb-2.5 text-xs font-semibold transition ${
+                className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border-2 px-3.5 py-1.5 text-sm font-semibold transition ${
                   selected
-                    ? "border-[var(--brand)] text-[var(--brand)]"
-                    : "border-transparent text-[var(--muted)] hover:text-[var(--ink)]"
+                    ? "border-[var(--brand)] bg-[var(--brand)] text-white"
+                    : "border-[var(--line-strong)] bg-[var(--subtle)] text-[var(--ink)] hover:border-[var(--brand)]"
                 }`}
               >
-                {sys.title} <span className="font-mono text-[11px] opacity-75">({sys.code})</span>
+                <span
+                  aria-hidden="true"
+                  className={`h-2 w-2 rounded-full ${
+                    selected ? "bg-white" : "bg-[var(--field-border)]"
+                  }`}
+                />
+                <span>{sys.code}</span>
               </button>
             );
           })}
         </div>
-        <span className="pb-2 font-mono text-[11px] text-[var(--muted)]">{active.vectorSpec}</span>
       </div>
 
-      {/* Open, Unboxed Bipartite Network Figure on Pure White */}
-      <svg
-        viewBox="0 0 660 288"
-        className="mt-2 h-auto w-full select-none"
-        role="img"
-        aria-label={`Representative bipartite host-pathogen interaction graph for ${active.title}`}
-      >
-        {/* Subtle Host-Pathogen Interface Zone (no outer card frame) */}
-        <rect x="296" y="34" width="68" height="236" fill="#fafaf9" />
-        <line
-          x1="296"
-          y1="34"
-          x2="296"
-          y2="270"
-          stroke="#d4d4d8"
-          strokeWidth="1"
-          strokeDasharray="4 4"
-        />
-        <line
-          x1="364"
-          y1="34"
-          x2="364"
-          y2="270"
-          stroke="#d4d4d8"
-          strokeWidth="1"
-          strokeDasharray="4 4"
-        />
+      {/* Bipartite Network Figure */}
+      <div role="tabpanel" aria-labelledby={activeTabId}>
+        <svg
+          viewBox="0 0 680 296"
+          className="mt-3 h-auto w-full select-none"
+          role="img"
+          aria-label={`Representative host-pathogen interaction network for ${active.title}`}
+        >
+          {/* Rounded Host-Pathogen Interface Zone */}
+          <rect
+            x="304"
+            y="38"
+            width="72"
+            height="242"
+            rx="8"
+            fill="#f6f6f9"
+            stroke="#dedee4"
+            strokeWidth="1"
+          />
 
-        {/* Column Headings */}
-        <text x="206" y="24" textAnchor="end" fontSize="11" fontWeight="600" fill="#8b1e3f">
-          Pathogen proteins
-        </text>
-        <text x="330" y="24" textAnchor="middle" fontSize="10.5" fontWeight="500" fill="#71717a">
-          Predicted interface
-        </text>
-        <text x="454" y="24" textAnchor="start" fontSize="11" fontWeight="600" fill="#1d6fa5">
-          Host cellular targets
-        </text>
+          {/* Column Headings */}
+          <text x="206" y="24" textAnchor="end" fontSize="12.5" fontWeight="700" fill="#8b1e3f">
+            Pathogen proteins
+          </text>
+          <text x="340" y="24" textAnchor="middle" fontSize="12" fontWeight="600" fill="#24242e">
+            Predicted interface
+          </text>
+          <text x="474" y="24" textAnchor="start" fontSize="12.5" fontWeight="700" fill="#1d6fa5">
+            Host cellular targets
+          </text>
 
-        {/* Bipartite Interaction Arcs */}
-        {active.edges.map(([pIdx, hIdx, prob], idx) => {
-          const y1 = NODE_Y[pIdx];
-          const y2 = NODE_Y[hIdx];
-          const score = Number(prob);
-          const isHovered = hoveredEdge === idx;
-          const midY = (y1 + y2) / 2;
+          {/* Bipartite Interaction Arcs */}
+          {active.edges.map(([pIdx, hIdx, prob], idx) => {
+            const y1 = NODE_Y[pIdx];
+            const y2 = NODE_Y[hIdx];
+            const score = Number(prob);
+            const isHovered = hoveredEdge === idx;
+            const midY = (y1 + y2) / 2;
 
-          return (
-            <g
-              key={`${active.id}-${pIdx}-${hIdx}`}
-              onMouseEnter={() => setHoveredEdge(idx)}
-              onMouseLeave={() => setHoveredEdge(null)}
-              className="svg-interactive"
+            return (
+              <g
+                key={`${active.id}-${pIdx}-${hIdx}`}
+                onMouseEnter={() => setHoveredEdge(idx)}
+                onMouseLeave={() => setHoveredEdge(null)}
+                className="svg-interactive"
+              >
+                <path
+                  d={`M 230 ${y1} C 298 ${y1}, 382 ${y2}, 450 ${y2}`}
+                  fill="none"
+                  stroke="transparent"
+                  strokeWidth="14"
+                />
+                <path
+                  d={`M 230 ${y1} C 298 ${y1}, 382 ${y2}, 450 ${y2}`}
+                  fill="none"
+                  stroke={isHovered ? "#141418" : score >= 0.9 ? "#8b1e3f" : "#686876"}
+                  strokeOpacity={isHovered ? 1 : score >= 0.9 ? 0.72 : 0.5}
+                  strokeWidth={isHovered ? "2.8" : score >= 0.9 ? "2.1" : "1.4"}
+                />
+                {(isHovered || idx === 0) && (
+                  <g transform={`translate(340, ${midY})`}>
+                    <rect
+                      x="-24"
+                      y="-10"
+                      width="48"
+                      height="20"
+                      rx="7"
+                      fill="#ffffff"
+                      stroke={isHovered ? "#141418" : "#686876"}
+                      strokeWidth="1.2"
+                    />
+                    <text
+                      x="0"
+                      y="4"
+                      textAnchor="middle"
+                      fontSize="11"
+                      fontWeight="700"
+                      fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                      fill="#141418"
+                    >
+                      {prob}
+                    </text>
+                  </g>
+                )}
+              </g>
+            );
+          })}
+
+          {/* Pathogen Circular Nodes (Left) */}
+          {active.pathogens.map((node, idx) => {
+            const cy = NODE_Y[idx];
+            return (
+              <g key={node.name}>
+                <circle cx="224" cy={cy} r="7.5" fill="#8b1e3f" stroke="#ffffff" strokeWidth="2" />
+                <circle cx="224" cy={cy} r="11" fill="none" stroke="#8b1e3f" strokeOpacity="0.28" strokeWidth="1" />
+                <text x="206" y={cy - 2} textAnchor="end" fontSize="13" fontWeight="700" fill="#141418">
+                  {node.name}
+                </text>
+                <text x="206" y={cy + 14} textAnchor="end" fontSize="11.5" fontWeight="500" fill="#24242e">
+                  {node.role}
+                </text>
+              </g>
+            );
+          })}
+
+          {/* Host Circular Nodes (Right) */}
+          {active.hosts.map((node, idx) => {
+            const cy = NODE_Y[idx];
+            return (
+              <g key={node.name}>
+                <circle cx="456" cy={cy} r="7.5" fill="#1d6fa5" stroke="#ffffff" strokeWidth="2" />
+                <circle cx="456" cy={cy} r="11" fill="none" stroke="#1d6fa5" strokeOpacity="0.28" strokeWidth="1" />
+                <text x="474" y={cy - 2} textAnchor="start" fontSize="13" fontWeight="700" fill="#141418">
+                  {node.name}
+                </text>
+                <text x="474" y={cy + 14} textAnchor="start" fontSize="11.5" fontWeight="500" fill="#24242e">
+                  {node.role}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+
+        <figcaption className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-3.5 text-sm text-[var(--body)]">
+          <span>
+            {active.caption}. Hover any edge to inspect predicted probability (<span className="font-mono font-semibold">P ≥ 0.50</span>).
+          </span>
+          {onSelectModel ? (
+            <button
+              type="button"
+              onClick={() => onSelectModel(active.id)}
+              className="btn-outline !min-h-0 !border-[var(--brand)] !px-3.5 !py-1.5 !text-sm !text-[var(--brand)] hover:!bg-[var(--brand-soft)]"
             >
-              {/* Wide invisible hit stroke for smooth pointer inspection */}
-              <path
-                d={`M 226 ${y1} C 292 ${y1}, 368 ${y2}, 434 ${y2}`}
-                fill="none"
-                stroke="transparent"
-                strokeWidth="12"
-              />
-              <path
-                d={`M 226 ${y1} C 292 ${y1}, 368 ${y2}, 434 ${y2}`}
-                fill="none"
-                stroke={isHovered ? "#18181b" : score >= 0.9 ? "#8b1e3f" : "#a1a1aa"}
-                strokeOpacity={isHovered ? 1 : score >= 0.9 ? 0.68 : 0.45}
-                strokeWidth={isHovered ? "2.6" : score >= 0.9 ? "2" : "1.25"}
-              />
-              {(isHovered || idx === 0) && (
-                <g transform={`translate(330, ${midY})`}>
-                  <rect
-                    x="-22"
-                    y="-9"
-                    width="44"
-                    height="17"
-                    rx="8.5"
-                    fill="#ffffff"
-                    stroke={isHovered ? "#0f172a" : "#cbd5e1"}
-                    strokeWidth="1"
-                  />
-                  <text
-                    x="0"
-                    y="3"
-                    textAnchor="middle"
-                    fontSize="9.5"
-                    fontWeight="600"
-                    fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-                    fill="#0f172a"
-                  >
-                    {prob}
-                  </text>
-                </g>
-              )}
-            </g>
-          );
-        })}
-
-        {/* Pathogen Circular Nodes (Left) */}
-        {active.pathogens.map((node, idx) => {
-          const cy = NODE_Y[idx];
-          return (
-            <g key={node.name}>
-              <circle cx="220" cy={cy} r="7" fill="#8b1e3f" stroke="#ffffff" strokeWidth="2" />
-              <circle cx="220" cy={cy} r="10.5" fill="none" stroke="#8b1e3f" strokeOpacity="0.24" strokeWidth="1" />
-              <text x="202" y={cy - 1} textAnchor="end" fontSize="12" fontWeight="600" fill="#18181b">
-                {node.name}
-              </text>
-              <text x="202" y={cy + 13} textAnchor="end" fontSize="10" fill="#71717a">
-                {node.role}
-              </text>
-            </g>
-          );
-        })}
-
-        {/* Host Circular Nodes (Right) */}
-        {active.hosts.map((node, idx) => {
-          const cy = NODE_Y[idx];
-          return (
-            <g key={node.name}>
-              <circle cx="440" cy={cy} r="7" fill="#1d6fa5" stroke="#ffffff" strokeWidth="2" />
-              <circle cx="440" cy={cy} r="10.5" fill="none" stroke="#1d6fa5" strokeOpacity="0.24" strokeWidth="1" />
-              <text x="458" y={cy - 1} textAnchor="start" fontSize="12" fontWeight="600" fill="#18181b">
-                {node.name}
-              </text>
-              <text x="458" y={cy + 13} textAnchor="start" fontSize="10" fill="#71717a">
-                {node.role}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
-
-      {/* Clean Journal-Style Figure Caption */}
-      <figcaption className="mt-2 flex flex-wrap items-baseline justify-between gap-3 border-t border-[var(--line)] pt-2.5 text-xs text-[var(--muted)]">
-        <span>
-          <strong className="font-semibold text-[var(--ink)]">Figure 1.</strong> {active.caption}. Hover any edge to inspect predicted probability (<span className="font-mono">P ≥ 0.50</span>).
-        </span>
-        {onSelectModel ? (
-          <button
-            type="button"
-            onClick={() => onSelectModel(active.id)}
-            className="shrink-0 font-semibold text-[var(--brand)] hover:underline"
-          >
-            Load {active.code} demo in workbench →
-          </button>
-        ) : null}
-      </figcaption>
+              Load {active.code} Example →
+            </button>
+          ) : null}
+        </figcaption>
+      </div>
     </figure>
   );
 }
